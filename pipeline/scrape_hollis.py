@@ -344,9 +344,19 @@ def extract_holdings(doc: dict) -> list[dict]:
 
 def match_to_output(doc: dict) -> dict:
     disp = doc_display(doc)
+    delivery = doc.get('delivery') or {}
     chinese = next((clean(v) for k in ('vertitle', 'title', 'addtitle') for v in (disp.get(k) or []) if re.search(r'[\u3400-\u9fff]', v or '')), '')
     title = clean(' '.join(disp.get('title') or []))
     creators = [clean(x) for x in (disp.get('creator') or []) + (disp.get('contributor') or [])]
+    holdings = extract_holdings(doc)
+    source = ' ; '.join(clean(x) for x in (disp.get('source') or []) if clean(x))
+    categories = [clean(str(x)) for x in (delivery.get('deliveryCategory') or []) if clean(str(x))]
+    availability = [clean(str(x)) for x in (delivery.get('availability') or []) if clean(str(x))]
+    # ReCAP Shared Collection records have no ordinary Harvard item holdings.
+    # They expose only "check access options" to Harvard affiliates; the item
+    # may belong to a ReCAP partner (Columbia, Princeton, NYPL) rather than a
+    # Harvard library.
+    recap = ('HVD_RECAP' in source or any(c.startswith('EXTERNAL') for c in categories)) and not holdings
     return {
         'hollisId': doc_record_id(doc),
         'title': title,
@@ -355,7 +365,11 @@ def match_to_output(doc: dict) -> dict:
         'publisher': ' / '.join(clean(x) for x in (disp.get('publisher') or []) if clean(x))[:240],
         'year': clean(str((disp.get('creationdate') or [''])[0])),
         'url': permanent_url(doc),
-        'holdings': extract_holdings(doc),
+        'source': source,
+        'recap': recap,
+        'deliveryCategory': ' ; '.join(categories),
+        'availability': ' ; '.join(availability),
+        'holdings': holdings,
     }
 
 
@@ -368,7 +382,7 @@ def scrape_record(client: HollisClient, record: dict) -> dict:
     }
     if not norm(query):
         return out
-    docs = client.search(query, limit=10)
+    docs = client.search(query, limit=6)
     scored = []
     for doc in docs:
         score = candidate_score(doc, record)
@@ -397,6 +411,8 @@ def scrape_record(client: HollisClient, record: dict) -> dict:
     out['matches'] = matches
     if any(m['holdings'] for m in matches):
         out['status'] = 'held'
+    elif any(m.get('recap') for m in matches):
+        out['status'] = 'recap'
     else:
         out['status'] = 'listed'
     return out
@@ -484,9 +500,12 @@ def main() -> None:
                 held += 1
             if result['status'] == 'error':
                 errors += 1
-            if done % 10 == 0 or done == len(todo):
+            if done % 50 == 0 or done == len(todo):
                 elapsed = time.time() - started
-                print(f'{done}/{len(todo)}  held={held}  errors={errors}  {elapsed:.0f}s', flush=True)
+                rate = done / elapsed if elapsed else 0
+                remaining = (len(todo) - done) / rate if rate else 0
+                print(f'{done}/{len(todo)}  held={held}  errors={errors}  {elapsed:.0f}s  '
+                      f'{rate:.2f}/s  eta={remaining / 60:.1f}m', flush=True)
 
 
 if __name__ == '__main__':

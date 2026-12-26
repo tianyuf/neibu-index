@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--cache', default=str(ROOT / 'work/hollis_cache.jsonl'))
+    ap.add_argument('--overlay', action='append', default=[],
+                    help='extra JSONL cache file whose newer rows override the main cache')
     ap.add_argument('--catalog', default=str(ROOT / 'public/data/catalog.json'))
     ap.add_argument('--out', default=str(ROOT / 'public/data/hollis.json'))
     args = ap.parse_args()
@@ -23,6 +25,19 @@ def main() -> None:
     rows: dict[int, dict] = {}
     if cache_path.exists():
         for line in cache_path.read_text(encoding='utf-8').splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+                rows[int(row['id'])] = row
+            except Exception:
+                continue
+    for overlay in args.overlay:
+        overlay_path = Path(overlay)
+        if not overlay_path.exists():
+            continue
+        for line in overlay_path.read_text(encoding='utf-8').splitlines():
             line = line.strip()
             if not line:
                 continue
@@ -60,6 +75,10 @@ def main() -> None:
                 'publisher': m.get('publisher') or '',
                 'year': m.get('year') or '',
                 'url': m.get('url') or '',
+                'source': m.get('source') or '',
+                'recap': bool(m.get('recap')),
+                'deliveryCategory': m.get('deliveryCategory') or '',
+                'availability': m.get('availability') or '',
                 'holdings': holdings,
             })
         matches.sort(key=lambda m: 0 if m['holdings'] else 1)
@@ -74,6 +93,7 @@ def main() -> None:
 
     checked = sum(1 for r in records.values() if r['status'] != 'error')
     held = sum(1 for r in records.values() if r['status'] == 'held')
+    recap = sum(1 for r in records.values() if r['status'] == 'recap')
     listed = sum(1 for r in records.values() if r['status'] == 'listed')
     not_found = sum(1 for r in records.values() if r['status'] == 'not_found')
     total = len(catalog['records'])
@@ -84,6 +104,7 @@ def main() -> None:
             'totalCatalogRecords': total,
             'checked': checked,
             'held': held,
+            'recap': recap,
             'listed': listed,
             'notFound': not_found,
             'errors': statuses.get('error', 0),
@@ -94,7 +115,7 @@ def main() -> None:
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
-    print(f'HOLLIS: checked {checked}/{total}, held={held}, listed={listed}, not_found={not_found}, errors={out["meta"]["errors"]}')
+    print(f'HOLLIS: checked {checked}/{total}, held={held}, recap={recap}, listed={listed}, not_found={not_found}, errors={out["meta"]["errors"]}')
     print(f'wrote {out_path} ({out_path.stat().st_size / 1024:.1f} KB)')
 
 

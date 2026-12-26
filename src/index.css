@@ -516,6 +516,12 @@ mark {
   color: #1e5d55;
 }
 
+.tag--recap {
+  border-color: #cec3a4;
+  background: #f5f1e4;
+  color: #64552f;
+}
+
 /* ---------- expanded details ---------- */
 
 .book__detail {
@@ -623,6 +629,14 @@ mark {
   font-size: 11.5px;
 }
 
+.hollis-match__recap {
+  margin-top: 5px;
+  color: #5e5230;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 .hollis-match__link {
   display: inline-block;
   margin-top: 4px;
@@ -719,46 +733,12 @@ mark {
   margin-bottom: 10px;
 }
 
-.detail-notes p,
-.detail-cite p {
+.detail-notes p {
   margin: 0;
   color: #3d443b;
   font-size: 13px;
   line-height: 1.75;
   overflow-wrap: anywhere;
-}
-
-.detail-cite {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 12px;
-  margin-bottom: 9px;
-  padding: 8px 10px;
-  border-left: 2px solid var(--accent);
-  border-radius: 0 3px 3px 0;
-  background: var(--surface);
-}
-
-.detail-cite .detail-label {
-  grid-column: 1 / -1;
-}
-
-.detail-cite p {
-  grid-column: 1;
-}
-
-.text-btn {
-  align-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.text-btn:hover {
-  text-decoration: underline;
 }
 
 .detail-raw {

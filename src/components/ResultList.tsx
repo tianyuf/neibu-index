@@ -15,54 +15,19 @@ interface Props {
   hollis?: Record<string, HollisRecord>
 }
 
-function citationOf(record: CatalogRecord): string {
-  const parts = [
-    record.responsibility ? `${record.responsibility}. ` : '',
-    `${record.title}. `,
-    record.place || record.publisher ? `${record.place}: ${record.publisher}, ` : '',
-    record.date || (record.year ? String(record.year) : ''),
-  ]
-  return `${parts.join('').replace(/[,，]\s*$/, '')}.`.replace(/\.\.$/, '.')
-}
-
-function locationLabel(value: string): string {
-  const labels: Record<string, string> = {
-    'Harvard Yenching Library': '哈佛燕京图书馆',
-    'Offsite Storage': '馆外储存',
-  }
-  return labels[value] ?? value
-}
-
-function publisherLabel(value: string): string {
-  if (!value) return ''
-  const parts = value.split(' / ').map((part) => part.trim()).filter(Boolean)
-  const chinese = parts.find((part) => /[\u3400-\u9fff]/.test(part))
-  return chinese ?? parts[0] ?? ''
-}
-
-function statusLabel(value: string): string {
-  const labels: Record<string, string> = {
-    available: '可借',
-    unavailable: '不可借',
-    check_holdings: '请查馆藏',
-    'check holdings': '请查馆藏',
-  }
-  return labels[value.toLowerCase()] ?? value
-}
-
 function HoldingList({ holdings }: { holdings: HollisHolding[] }) {
   return (
     <ul className="hollis-holdings">
       {holdings.map((h, index) => {
         const line = [
-          locationLabel(h.library),
-          locationLabel(h.location),
-          h.callNumber ? `索书号 ${h.callNumber}` : '',
+          h.library,
+          h.location,
+          h.callNumber ? `Call Number ${h.callNumber}` : '',
         ].filter(Boolean).join(' · ')
         return (
           <li key={`${h.library}-${h.callNumber}-${index}`}>
             <span>{line}</span>
-            {h.status && <em title={h.status}>{statusLabel(h.status)}</em>}
+            {h.status && <em title={h.status}>{h.status}</em>}
           </li>
         )
       })}
@@ -72,18 +37,7 @@ function HoldingList({ holdings }: { holdings: HollisHolding[] }) {
 
 export function ResultList({ results, visible, onLoadMore, terms, categoryPath, sectionLabel, pdfUrl, hollis }: Props) {
   const [openId, setOpenId] = useState<number | null>(null)
-  const [copiedId, setCopiedId] = useState<number | null>(null)
   const shown = results.slice(0, visible)
-
-  const copy = async (record: CatalogRecord) => {
-    try {
-      await navigator.clipboard.writeText(citationOf(record))
-      setCopiedId(record.id)
-      window.setTimeout(() => setCopiedId((current) => (current === record.id ? null : current)), 1600)
-    } catch {
-      setCopiedId(null)
-    }
-  }
 
   if (results.length === 0) {
     return (
@@ -109,7 +63,6 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
           ['装帧', record.binding],
           ['定价', record.price],
         ].filter(([, value]) => value)
-        const citation = citationOf(record)
         const matches = hollisRecord?.matches.slice().sort((a, b) => Number(b.holdings.length > 0) - Number(a.holdings.length > 0)) ?? []
 
         return (
@@ -135,6 +88,7 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
                   {record.review && <span className="tag tag--review">待核</span>}
                   {extra && <span className="tag">{extra}</span>}
                   {hollisRecord?.status === 'held' && <span className="tag tag--hollis">HOLLIS 馆藏</span>}
+                  {hollisRecord?.status === 'recap' && <span className="tag tag--recap">HOLLIS ReCAP</span>}
                 </span>
                 <span className="book__more">{open ? '收起 ▴' : '著录详情 ▾'}</span>
               </button>
@@ -165,39 +119,45 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
                 {hollisRecord && (
                   <div className="hollis-box">
                     <div className="hollis-box__head">
-                      <span className="detail-label">Harvard HOLLIS 馆藏核查</span>
-                      <span className="hollis-box__meta">预抓取 {hollisRecord.checkedAt} · 以 HOLLIS 实时页面为准</span>
+                      <span className="detail-label">Harvard HOLLIS holdings</span>
+                      <span className="hollis-box__meta">Pre-scraped {hollisRecord.checkedAt} · verify on HOLLIS</span>
                     </div>
-                    {(hollisRecord.status === 'held' || hollisRecord.status === 'listed') && matches.length > 0 ? (
+                    {(hollisRecord.status === 'held' || hollisRecord.status === 'recap' || hollisRecord.status === 'listed') && matches.length > 0 ? (
                       <div className="hollis-matches">
                         {matches.map((m, index) => (
                           <div className="hollis-match" key={`${m.hollisId}-${index}`}>
                             <div className="hollis-match__title">
-                              {m.chineseTitle || m.title}
+                              {m.title || m.chineseTitle}
                               {m.year && <span> · {m.year}</span>}
                             </div>
-                            {publisherLabel(m.publisher) && (
-                              <div className="hollis-match__meta">{publisherLabel(m.publisher)}</div>
-                            )}
+                            {m.creator && <div className="hollis-match__meta">{m.creator}</div>}
+                            {m.publisher && <div className="hollis-match__meta">{m.publisher}</div>}
                             {m.holdings.length > 0 ? (
                               <HoldingList holdings={m.holdings} />
+                            ) : m.recap ? (
+                              <>
+                                <div className="hollis-match__recap">Offsite Shared Collection (ReCAP) · Check access options</div>
+                                <div className="hollis-match__meta">
+                                  Harvard affiliates: sign in to request pick-up, Interlibrary Loan, or Scan &amp; Deliver.
+                                </div>
+                              </>
                             ) : (
-                              <div className="hollis-match__none">有目录记录，暂无实体馆藏</div>
+                              <div className="hollis-match__none">Catalog record only; no physical holdings returned.</div>
                             )}
                             {m.url && (
                               <a className="hollis-match__link" href={m.url} target="_blank" rel="noreferrer">
-                                HOLLIS 记录 ↗
+                                HOLLIS record ↗
                               </a>
                             )}
                           </div>
                         ))}
                       </div>
                     ) : hollisRecord.status === 'not_found' ? (
-                      <p className="hollis-empty">预抓取未在 HOLLIS 检到匹配馆藏；可直接用下方链接实时检索。</p>
+                      <p className="hollis-empty">No matching HOLLIS record was found in the pre-scrape; use the link below to search live.</p>
                     ) : hollisRecord.status === 'error' ? (
-                      <p className="hollis-empty">本次预抓取未完成；可直接用下方链接实时检索。</p>
+                      <p className="hollis-empty">Pre-scrape did not complete for this record; use the link below to search live.</p>
                     ) : (
-                      <p className="hollis-empty">有目录记录，但未解析到实体馆藏。</p>
+                      <p className="hollis-empty">Catalog record found, but no holdings were returned.</p>
                     )}
                   </div>
                 )}
@@ -238,13 +198,6 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
                     <p>{record.notes}</p>
                   </div>
                 )}
-                <div className="detail-cite">
-                  <span className="detail-label">引用格式</span>
-                  <p>{citation}</p>
-                  <button type="button" className="text-btn" onClick={() => copy(record)}>
-                    {copiedId === record.id ? '已复制' : '复制'}
-                  </button>
-                </div>
                 <details className="detail-raw">
                   <summary>查看转录原文</summary>
                   <pre>{record.raw}</pre>

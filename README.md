@@ -20,10 +20,11 @@ Published descriptions of the printed bibliography give 18,301 entries. The diff
 - **Search** across title, responsibility statement (author/editor/translator), place, publisher, date, extent, format, binding, price, notes and category. Space-separated terms are ANDed; quoted phrases and years also work.
 - **Original classification preserved:** choose a top-level class and then a subcategory from the transcribed table of contents; every result shows its full classification path.
 - **Filters** for classification, publication year (1949–1986), publisher, place, and section (ordinary books, minority-language books, Braille), plus sorting.
-- **Expandable records:** click a title to see the complete bibliographic fields, notes, copyable citation and raw transcription.
+- **Expandable records:** click a title to see the complete bibliographic fields, notes and raw transcription.
 - **Original page link:** 「原书第 N 页」 opens the source PDF in a new tab at that page (`#page=N`). No PDF.js is bundled.
 - **查找此书:** every record carries one-click title searches on WorldCat, Harvard HOLLIS, Internet Archive, Google Books, HathiTrust, the National Library of China OPAC and the CALIS union catalogue of Chinese university libraries.
-- **Harvard HOLLIS holdings:** records that have been pre-scraped show matched Harvard catalog records, holding libraries, locations, call numbers and availability, plus a link to the exact HOLLIS record. A green **HOLLIS 馆藏** tag marks books with a matched holding.
+- **Harvard HOLLIS holdings:** records that have been pre-scraped show matched Harvard catalog records, holding libraries, locations, call numbers and availability, plus a link to the exact HOLLIS record. A green **HOLLIS 馆藏** tag marks books with a matched Harvard holding. HOLLIS fields (title, creator, publisher, location, call number, status) are displayed in their original catalogue form, without translation or localisation.
+- **HOLLIS ReCAP records:** records whose best match is an `HVD_RECAP` / `EXTERNAL-P` record are tagged **HOLLIS ReCAP** instead. These belong to the Offsite Shared Collection (ReCAP), which includes partner-library material (Columbia, Princeton, NYPL). HOLLIS shows them with “Check access options” for Harvard affiliates rather than a Harvard location and call number, so they are kept distinct from ordinary Harvard holdings.
 - **Shareable URLs:** the query, filters and sort order are stored in the query string.
 
 The interface is a small single-column React page styled in the restrained palette of [wenku-web](https://github.com/tianyuf/wenku-web): white surfaces, light green accent, thin borders and dense catalog typography. It uses system fonts and no UI framework. Catalog data and the source PDF are static assets.
@@ -64,7 +65,14 @@ python3 pipeline/build_hollis.py
 
 The site loads `public/data/hollis.json`; records that have not been pre-scraped simply show the Harvard HOLLIS search link without a holdings badge. The footer reports how many records have been checked.
 
-The committed pilot cache contains **520 checked records** (every 35th record plus a few targeted examples): **27 with holdings**, 9 with a catalog record but no physical holding, 484 not found. A full pass is deliberately left resumable: at a polite rate it takes over an hour. Keep concurrency low and re-run only in bounded batches — this is a library catalogue, not a bulk download service.
+The pre-scrape distinguishes:
+
+- `held` — a matched HOLLIS record with ordinary Harvard holdings (library, location, call number, status);
+- `recap` — a matched `HVD_RECAP` / `EXTERNAL-P` record in the Offsite Shared Collection (ReCAP): no Harvard location is exposed to guests, only “Check access options” for Harvard affiliates;
+- `listed` — a catalog record with no holdings and not ReCAP;
+- `not_found` — no title match in the pre-scrape.
+
+A full pass takes roughly half an hour at 12 polite concurrent requests and is resumable. Keep concurrency low and re-run only in bounded batches — this is a library catalogue, not a bulk download service.
 
 To regenerate the data (requires Python 3.11 with Pillow and NumPy, `uv`, a Baidu AI Studio PaddleOCR token, and an OpenRouter key for the contents pages):
 

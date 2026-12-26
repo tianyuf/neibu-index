@@ -243,7 +243,8 @@ function App() {
             {hollis && (
               <>
                 {' '}HOLLIS 馆藏为预抓取结果：已核查 {hollis.meta.checked.toLocaleString('zh-CN')} /{' '}
-                {hollis.meta.totalCatalogRecords.toLocaleString('zh-CN')} 条，其中 {hollis.meta.held.toLocaleString('zh-CN')} 条查到馆藏。
+                {hollis.meta.totalCatalogRecords.toLocaleString('zh-CN')} 条，其中 {hollis.meta.held.toLocaleString('zh-CN')} 条查到实体馆藏、
+                {(hollis.meta.recap ?? 0).toLocaleString('zh-CN')} 条为 ReCAP 共享馆藏。
               </>
             )}
           </p>

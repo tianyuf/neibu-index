@@ -83,11 +83,15 @@ export interface HollisMatch {
   publisher: string
   year: string
   url: string
+  source?: string
+  recap?: boolean
+  deliveryCategory?: string
+  availability?: string
   holdings: HollisHolding[]
 }
 
 export interface HollisRecord {
-  status: 'held' | 'listed' | 'not_found' | 'error'
+  status: 'held' | 'recap' | 'listed' | 'not_found' | 'error'
   query: string
   checkedAt: string
   error?: string
@@ -101,6 +105,7 @@ export interface HollisData {
     totalCatalogRecords: number
     checked: number
     held: number
+    recap: number
     listed: number
     notFound: number
     errors: number
