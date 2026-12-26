@@ -2,5 +2,14 @@
   "title_replacements": [
     ["列宁文稿（第八卷）列尔著、", "列宁文稿（第八卷）列宁著"]
   ],
-  "responsibility_replacements": []
+  "responsibility_replacements": [],
+  "record_fixes": [
+    {
+      "match_title": "第三次全国电子计算机专业学术会议论文选集（第二部分·整机与逻辑线路）",
+      "set": {
+        "date": "1964.12",
+        "year": 1964
+      }
+    }
+  ]
 }

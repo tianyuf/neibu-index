@@ -24,7 +24,7 @@ CJK = r'\u3400-\u9fff'
 PUNCT_RE = re.compile(rf'[^\w{CJK}]+')
 YEAR_RE = re.compile(r'(?:19[4-9]\d|198\d)')
 PRICE_RE = re.compile(r'(?:定价\s*)?(\d+(?:\.\d+)?)\s*元')
-EXTENT_RE = re.compile(r'(\d+(?:\.\d+)?)\s*(千字|万字|页|面|幅|张|册|卷)')
+EXTENT_RE = re.compile(r'(\d[\d,]*(?:\.\d+)?)\s*(千字|万字|页|面|幅|张|册|卷)')
 FORMAT_RE = re.compile(r'((?:大|小|横)?\s*(?:8|16|24|32|40|48|50|64|100|128)\s*开|A[45]|B5)')
 BIND_RE = re.compile(r'(精装|平装|塑套装|软精装|线装|盒装|套装|活页|影印本|影印|布脊|布面)')
 EDITION_RE = re.compile(r'(第\s*\d+\s*版|第\s*[一二三四五六七八九十]+\s*版|修订本|增订本|重印本|影印本|新\s*\d+\s*版)')
@@ -411,7 +411,7 @@ def parse_imprint(lines: list[str]) -> dict:
     if ex is None:
         ex = EXTENT_RE.search(joined)
     if ex:
-        info['extent'] = f'{ex.group(1)}{ex.group(2)}'
+        info['extent'] = f'{ex.group(1).replace(",", "")}{ex.group(2)}'
     fm = FORMAT_RE.search(joined)
     if fm:
         info['format'] = fm.group(1).replace(' ', '')

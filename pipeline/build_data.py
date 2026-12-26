@@ -44,6 +44,23 @@ def split_trailing_author(title: str, responsibility: str) -> tuple[str, str]:
     return title, responsibility
 
 
+def rebuild_bracket_title(title: str, responsibility: str, raw: str) -> tuple[str, str]:
+    """Join a title broken across lines inside an unclosed （… bracket."""
+    if title.count('（') + title.count('(') <= title.count('）') + title.count(')'):
+        return title, responsibility
+    acc = ''
+    for line in (raw or '').splitlines()[:5]:
+        acc += line.strip()
+        if acc.count('（') + acc.count('(') <= acc.count('）') + acc.count(')'):
+            break
+    if acc.startswith(title) and len(acc) > len(title):
+        remainder = acc[len(title):].strip()
+        if responsibility.startswith(remainder):
+            responsibility = responsibility[len(remainder):].strip(' ；;')
+        return acc.strip(), responsibility
+    return title, responsibility
+
+
 def fix_title_from_raw(title: str, responsibility: str, raw: str) -> tuple[str, str]:
     """If the title field holds only a trailing responsibility phrase, pull the
     real title prefix out of the raw first line."""
@@ -71,6 +88,7 @@ def main() -> None:
     corrections = json.loads(corrections_path.read_text()) if corrections_path.exists() else {}
     title_replacements = corrections.get('title_replacements', [])
     resp_replacements = corrections.get('responsibility_replacements', [])
+    record_fixes = corrections.get('record_fixes', [])
     raw_categories = json.loads(Path(args.categories).read_text())
     records_in = parsed['records']
 
@@ -98,6 +116,7 @@ def main() -> None:
         for old, new in resp_replacements:
             if old in responsibility:
                 responsibility = responsibility.replace(old, new)
+        title, responsibility = rebuild_bracket_title(title, responsibility, rec.get('raw', ''))
         title, responsibility = split_trailing_author(title, responsibility)
         title, responsibility = fix_title_from_raw(title, responsibility, rec.get('raw', ''))
         if not title or len(title) > 240:
@@ -155,6 +174,10 @@ def main() -> None:
             'review': bool(rec.get('review')) or (not clean_text(rec.get('publisher', '')) and not clean_text(rec.get('date', ''))),
             'raw': rec.get('raw', ''),
         }
+        for fix in record_fixes:
+            if out['title'] == fix.get('match_title'):
+                for key, value in (fix.get('set') or {}).items():
+                    out[key] = value
         records.append(out)
 
     # Category counts and page ranges (aggregated into parent classes).
