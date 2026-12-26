@@ -70,6 +70,38 @@ def strip_series_note(raw: str) -> str:
     return '\n'.join(out)
 
 
+PUB_RECOVER_RE = re.compile(
+    r'([\u4e00-\u9fffA-Za-z·]{2,22}(?:编刊社|出版组|出版科|发行处|发行所|政报|编辑组|'
+    r'编委会|编辑委员会|研究所|研究院|学会|协会|大学|学院|党校|书店|出版社|印书馆|书局|'
+    r'出版公司|公司|中心|图书馆|档案馆|博物馆|纪念馆|政治部|宣传部|组织部|办公室|编译局|'
+    r'编译组|翻译组|编写组|编辑部|管理局|总局|总社|日报社|杂志社|印刷厂|印刷所|文化局|'
+    r'教育局|卫生局|团委))(?=[（(]?(?:19[4-9]\d|198\d))'
+)
+
+
+def recover_publisher(raw: str) -> str:
+    """Recover a publisher for records where the imprint parser missed it."""
+    for line in (raw or '').splitlines():
+        s = line.strip()
+        if not s or s.startswith('【') or re.match(r'^[（(]?(?:本书|据|原书)', s) or '本书据' in s:
+            continue
+        m = PUB_RECOVER_RE.search(s)
+        if not m:
+            continue
+        pub = m.group(1)
+        # Drop a leading place name when it is not part of the publisher name.
+        for place in ('北京', '上海', '天津', '重庆', '哈尔滨', '长春', '沈阳', '南京', '杭州',
+                      '合肥', '福州', '南昌', '济南', '郑州', '武汉', '长沙', '广州', '南宁',
+                      '成都', '昆明', '西安', '兰州', '西宁', '银川', '呼和浩特', '乌鲁木齐'):
+            if pub.startswith(place) and len(pub) > len(place) + 2:
+                rest = pub[len(place):]
+                if rest not in ('图书馆', '博物馆', '档案馆', '出版社', '书店', '印书馆', '书局'):
+                    pub = rest
+                break
+        return pub
+    return ''
+
+
 def is_junk_title(title: str) -> bool:
     return bool(
         len(title) <= 1 or title in JUNK_FRAGMENTS or title[0] in '）】》〕，。；：|'
@@ -232,20 +264,54 @@ def split_trailing_author(title: str, responsibility: str) -> tuple[str, str]:
     return title, responsibility
 
 
+OPEN_BRACKETS = '（(《〈【〔['
+CLOSE_BRACKETS = '）)》〉】〕]'
+
+
+def _bracket_balance(text: str) -> int:
+    return sum(text.count(ch) for ch in OPEN_BRACKETS) - sum(text.count(ch) for ch in CLOSE_BRACKETS)
+
+
+ROLE_WORD_RE = re.compile(r'(?:编著|主编|编译|编写|编辑|整理|注释|执笔|等译|等编|翻印|选印|编印|著|译|编)$')
+
+
 def rebuild_bracket_title(title: str, responsibility: str, raw: str) -> tuple[str, str]:
-    """Join a title broken across lines inside an unclosed （… bracket."""
-    if title.count('（') + title.count('(') <= title.count('）') + title.count(')'):
+    """Join a title broken across lines inside an unclosed bracket."""
+    if _bracket_balance(title) <= 0:
+        return title, responsibility
+    lines = [l.strip() for l in (raw or '').splitlines() if l.strip()]
+
+    # Strategy A: a later line repeats the whole title with the bracket closed
+    # (the first line was cut at the column break).
+    for line in lines:
+        if len(line) > len(title) and line.startswith(title) and _bracket_balance(line) <= 0:
+            remainder = line[len(title):].strip()
+            if not ROLE_WORD_RE.search(remainder) and not re.search(r'[，。；;：:]', remainder):
+                if responsibility.startswith(remainder):
+                    responsibility = responsibility[len(remainder):].strip(' ；;')
+                return line, responsibility
+
+    # Strategy B: accumulate the following lines until the bracket closes.
+    start = None
+    for i, line in enumerate(lines[:8]):
+        if line.startswith(title[:10]) or title.startswith(line[:10]):
+            start = i
+            break
+    if start is None:
         return title, responsibility
     acc = ''
-    for line in (raw or '').splitlines()[:5]:
-        acc += line.strip()
-        if acc.count('（') + acc.count('(') <= acc.count('）') + acc.count(')'):
+    for line in lines[start:start + 6]:
+        acc += line
+        if acc.startswith(title) and _bracket_balance(acc) <= 0:
             break
     if acc.startswith(title) and len(acc) > len(title):
         remainder = acc[len(title):].strip()
         if responsibility.startswith(remainder):
             responsibility = responsibility[len(remainder):].strip(' ；;')
-        return acc.strip(), responsibility
+            return acc.strip(), responsibility
+        if (len(remainder) <= 40 and re.search(rf'[{re.escape(CLOSE_BRACKETS)}]$', remainder)
+                and not ROLE_WORD_RE.search(remainder) and not re.search(r'[，。；;：:]', remainder)):
+            return acc.strip(), responsibility
     return title, responsibility
 
 
@@ -340,6 +406,8 @@ def main() -> None:
         if pre_repair_junk or is_junk_title(title):
             skipped['fragment'] += 1
             continue
+        if len(title) >= 3 and responsibility.startswith(title) and len(responsibility) > len(title):
+            responsibility = responsibility[len(title):].lstrip(' ，,。；;：:·')
         year = rec.get('year')
         try:
             year = int(year) if year is not None else None
@@ -377,6 +445,10 @@ def main() -> None:
             'review': bool(rec.get('review')) or (not clean_text(rec.get('publisher', '')) and not clean_text(rec.get('date', ''))),
             'raw': rec.get('raw', ''),
         }
+        if not out['publisher']:
+            recovered = recover_publisher(raw_text)
+            if recovered:
+                out['publisher'] = recovered
         for fix in record_fixes:
             page_ok = fix.get('page') in (None, out['page'])
             title_exact = fix.get('match_title') == out['title'] if fix.get('match_title') else False
