@@ -229,6 +229,8 @@ function App() {
           <p>
             据《全国内部发行图书总目（1949—1986）》（中国版本图书馆编，中华书局，1988）扫描本整理。
             检索结果供查阅线索之用，著录信息请以原书为准。
+            「查找此书」会把题名带入 WorldCat、Internet Archive、Google Books、HathiTrust、
+            中国国家图书馆与 CALIS 联合目录，检索结果由各站提供。
           </p>
           <details className="about-data">
             <summary>关于数据与转录</summary>

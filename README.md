@@ -22,6 +22,7 @@ Published descriptions of the printed bibliography give 18,301 entries. The diff
 - **Filters** for classification, publication year (1949–1986), publisher, place, and section (ordinary books, minority-language books, Braille), plus sorting.
 - **Expandable records:** click a title to see the complete bibliographic fields, notes, copyable citation and raw transcription.
 - **Original page link:** 「原书第 N 页」 opens the source PDF in a new tab at that page (`#page=N`). No PDF.js is bundled.
+- **查找此书:** every record carries one-click title searches on WorldCat, Internet Archive, Google Books, HathiTrust, the National Library of China OPAC and the CALIS union catalogue of Chinese university libraries. These are external links only.
 - **Shareable URLs:** the query, filters and sort order are stored in the query string.
 
 The interface is a small single-column React page styled in the restrained palette of [wenku-web](https://github.com/tianyuf/wenku-web): white surfaces, light green accent, thin borders and dense catalog typography. It uses system fonts and no UI framework. Catalog data and the source PDF are static assets.

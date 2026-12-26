@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { SearchResult } from '../search'
 import type { CatalogRecord } from '../types'
 import { Highlight } from './Highlight'
+import { catalogueQuery, EXTERNAL_PROVIDERS } from '../providers'
 
 interface Props {
   results: SearchResult[]
@@ -62,6 +63,7 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
           ['定价', record.price],
         ].filter(([, value]) => value)
         const citation = citationOf(record)
+        const externalQuery = catalogueQuery(record.title)
 
         return (
           <article key={record.id} className={`book ${open ? 'is-open' : ''}`}>
@@ -99,11 +101,35 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
                 >
                   原书第 {record.page} 页 ↗
                 </a>
+                <button
+                  type="button"
+                  className="book__find"
+                  onClick={() => setOpenId(record.id)}
+                  aria-label={`在外部目录查找《${record.title}》`}
+                >
+                  查找此书
+                </button>
               </div>
             </div>
 
             {open && (
               <div className="book__detail">
+                <div className="find-copy">
+                  <span className="detail-label">在其他目录查找此书</span>
+                  <div className="find-copy__links">
+                    {EXTERNAL_PROVIDERS.map((provider) => (
+                      <a
+                        key={provider.id}
+                        href={provider.url(externalQuery)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={`在 ${provider.name} 检索《${record.title}》`}
+                      >
+                        {provider.name} ↗
+                      </a>
+                    ))}
+                  </div>
+                </div>
                 {record.review && (
                   <p className="review-note">本条转录缺少完整出版信息或含有不确定字词，请对照原书页面核实。</p>
                 )}
