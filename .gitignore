@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.venv/
+.DS_Store
+work/
+*.log
+__pycache__/
+*.pyc
+.vite/
+*.tsbuildinfo

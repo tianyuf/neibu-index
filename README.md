@@ -1,0 +1,83 @@
+# 全国内部发行图书总目 · 1949—1986
+
+A searchable interface for the scanned bibliography **《全国内部发行图书总目（1949—1986）》**: browse by classification, filter by year, place, publisher and script, search titles and imprints, and open the original scanned page beside each record.
+
+Live site: [tianyuf.github.io/neibu-index](https://tianyuf.github.io/neibu-index/) · Source: [tianyuf/neibu-index](https://github.com/tianyuf/neibu-index)
+
+## Corpus at a glance
+
+- **17,776 records** from 875 classified catalog pages (plus the table of contents)
+- **24 top-level classes**, 1,017 subcategories
+- **17,447 ordinary books**, 320 minority-language books, 9 Braille books
+- **16,179 records** with a recognised publication year between 1949 and 1986
+- **783 publishers** and **50 publication places**
+
+Published descriptions of the printed bibliography give 18,301 entries. The difference is mostly lines skipped by the layout model, particularly where a title and imprint share one line; the interface is therefore a discovery aid, with the original scan beside every record.
+
+## What is in the interface
+
+- **Search** across title, responsibility statement (author/editor/translator), place, publisher, date, extent, format, binding, price, notes and category.
+- **Chinese substring search** with space-separated AND terms, quoted phrases and year searches.
+- **Filters** for the original classification hierarchy, publication year (1949–1986), place, publisher and section (ordinary books, minority-language books, Braille).
+- **Browse** the classification tree and the year-by-year distribution.
+- **Record sheets** with a bibliographic record, copyable citation and the complete transcription text.
+- **Original scan viewer** that opens the source PDF at the record's page.
+- **Shareable URLs**: search query, filters, sorting and the open record are stored in the query string.
+
+The interface follows the research-reader layout of [wenku-web](https://github.com/tianyuf/wenku-web): a white search/filter sidebar, a catalog table and dense entry cards in the centre, and a dark page-scan panel on the right. It is a static React application (Vite + TypeScript + PDF.js); no server is required, and catalog data and the source PDF are served as static assets.
+
+## Data pipeline
+
+The source file is a 1,000-page, 300-dpi scan. Its built-in OCR layer was not used as catalog data because it has a high error rate on names, titles and dates. The source pages were transcribed with [Transcriber](https://github.com/tianyuf/transcriber):
+
+1. **Table of contents** — transcribed line-by-line with Qwen 3.7 Flash where output was not truncated. Missing or truncated contents pages were transcribed from column crops with PaddleOCR-VL. These names build an ordered classification taxonomy.
+2. **Catalog body** — PDF pages 19–893 (printed pages 1–875) are two-column pages. Each page was rendered at 300 dpi, split at its vertical gutter, and the column images were transcribed with **PaddleOCR-VL** through Transcriber (`paddle:PaddleOCR-VL-1.6` and `1.8`).
+3. **Structuring** — `pipeline/parse_catalog.py` removes running headers and page numbers, recognises category headings, groups fields into records, extracts bibliographic fields and cross-checks years/prices. Unclear text is kept and flagged for review.
+4. **Static build** — `pipeline/build_data.py` computes category counts, facets and year buckets and writes `public/data/catalog.json`.
+
+Scripts live in `pipeline/`:
+
+| Script | Purpose |
+|---|---|
+| `prepare_crops.py` | Render pages externally at 300 dpi, find the two-column gutter and crop each column for transcription |
+| `build_categories.py` | Merge the two transcriptions of the table of contents into the ordered category list |
+| `parse_catalog.py` | Group transcribed lines into catalog records and parse fields |
+| `build_data.py` | Build `public/data/catalog.json` and aggregate facets |
+
+To regenerate the data (requires Python 3.11 with Pillow and NumPy, `uv`, a Baidu AI Studio PaddleOCR token, and an OpenRouter key for the contents pages):
+
+```sh
+# 1. render pages 19–893 at 300 dpi and make column crops
+python3 pipeline/prepare_crops.py --renders work/render_catalog --out work/catalog_feed --manifest work/catalog_manifest.json
+# 2. transcribe the column crops with Transcriber (resumable)
+uv run --project ../transcriber transcriber transcribe work/catalog_feed --model paddle:PaddleOCR-VL-1.8 --out work/catalog_transcript -w 8
+# 3. structure the transcription into records
+python3 pipeline/parse_catalog.py
+# 4. build the JSON consumed by the interface
+python3 pipeline/build_data.py
+```
+
+The `work/` directory is intentionally not committed; it contains intermediate renders, crops, transcriptions and logs.
+
+## Development
+
+```sh
+npm install
+npm run dev      # local development server
+npm run build    # production build in dist/
+npm run preview  # preview the production build
+```
+
+## Deployment
+
+Pushes to `main` build and deploy the site through GitHub Actions to GitHub Pages (`tianyuf.github.io/neibu-index`). The workflow is in `.github/workflows/deploy.yml`.
+
+## Limits and verification
+
+- The catalog is machine-transcribed and machine-structured. It is a discovery aid, not a replacement for the printed bibliography.
+- PaddleOCR-VL occasionally merges or omits a line, or misreads a digit. Records with missing imprint information or explicit doubt markers are marked **待核** in the interface; missing fields can be checked against the embedded scan.
+- The extraction contains 17,776 records against roughly 18,301 entries in published descriptions of the printed book. Some entries whose titles the model skipped are not recoverable without a second pass; a handful of malformed fragments were filtered out.
+- Where a line cannot be assigned to a bibliographic field, it remains in the record's raw transcription. Nothing is silently discarded.
+- Catalog page numbers are the printed page numbers of the classified catalog. PDF pages are offset by 18 (`PDF page = printed page + 18`).
+
+Source: 《全国内部发行图书总目（1949—1986）》, 中国版本图书馆编, 中华书局, 1988.

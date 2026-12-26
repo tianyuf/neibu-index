@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Assemble the static catalog JSON consumed by the search interface."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def clean_text(value: str) -> str:
+    return ' '.join((value or '').split()).strip(' ，,。；;：:')
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--records', default=str(ROOT / 'work/parsed_records.json'))
+    ap.add_argument('--categories', default=str(ROOT / 'work/categories.json'))
+    ap.add_argument('--out', default=str(ROOT / 'public/data/catalog.json'))
+    args = ap.parse_args()
+
+    parsed = json.loads(Path(args.records).read_text())
+    raw_categories = json.loads(Path(args.categories).read_text())
+    records_in = parsed['records']
+
+    by_id = {c['id']: c for c in raw_categories}
+    children: dict[int | None, list[int]] = defaultdict(list)
+    for c in raw_categories:
+        children[c['parentId']].append(c['id'])
+
+    def ancestors(cat_id: int) -> list[int]:
+        result = []
+        cur = by_id.get(cat_id)
+        while cur:
+            result.append(cur['id'])
+            cur = by_id.get(cur['parentId']) if cur['parentId'] is not None else None
+        return result
+
+    records = []
+    skipped = Counter()
+    for rec in records_in:
+        title = clean_text(rec.get('title', ''))
+        if not title or len(title) > 240:
+            skipped['title'] += 1
+            continue
+        # Reject fragments left over from a running header, a stray price or
+        # an unmatched opener (these are not book titles).
+        junk_fragments = {
+            '目', '·', '上', '书', '名', '索', '引', '【', '《', '（', '〔', '中共', '世界', '中华',
+            '中国', '北京', '上海', '天津', '重庆', '河北', '山西', '安徽', '山东', '青海', '湖南',
+            '湖北', '广东', '广西', '四川', '贵州', '云南', '陕西', '甘肃', '宁夏', '新疆', '西藏',
+            '内蒙古', '太原', '西宁', '兰州', '西安', '成都', '昆明', '贵阳', '南宁', '广州',
+            '武汉', '长沙', '集）',
+        }
+        if (len(title) <= 1 or title in junk_fragments or title[0] in '）】》〕，。；：|'
+                or (title.startswith('|') and len(title) <= 4)
+                or re.fullmatch(r'[\d.．元\-—\s]+', title)
+                or re.match(r'^\d+(?:\.\d+)?元', title)):
+            skipped['fragment'] += 1
+            continue
+        year = rec.get('year')
+        try:
+            year = int(year) if year is not None else None
+        except (TypeError, ValueError):
+            year = None
+        if year is not None and (year < 1949 or year > 1986):
+            year = None
+        cat_id = rec.get('categoryId')
+        page_no = int(rec.get('page') or 0)
+        if page_no >= 875:
+            # The single Braille page has no printed class heading of its own
+            # that survives the column split; file its entries under 盲文.
+            braille = next((c for c in raw_categories if c['name'] == '盲文书籍'), None)
+            if braille is not None:
+                cat_id = braille['id']
+        if cat_id not in by_id:
+            cat_id = raw_categories[0]['id']
+        out = {
+            'id': len(records) + 1,
+            'title': title,
+            'responsibility': clean_text(rec.get('responsibility', '')),
+            'place': clean_text(rec.get('place', '')),
+            'publisher': clean_text(rec.get('publisher', '')),
+            'date': clean_text(rec.get('date', '')),
+            'year': year,
+            'extent': clean_text(rec.get('extent', '')),
+            'format': clean_text(rec.get('format', '')),
+            'binding': clean_text(rec.get('binding', '')),
+            'price': clean_text(rec.get('price', '')),
+            'notes': clean_text(rec.get('notes', '')),
+            'categoryId': cat_id,
+            'page': int(rec.get('page') or 0),
+            'pdfPage': int(rec.get('pdfPage') or ((rec.get('page') or 0) + 18)),
+            'section': rec.get('section') or 'main',
+            'review': bool(rec.get('review')) or (not clean_text(rec.get('publisher', '')) and not clean_text(rec.get('date', ''))),
+            'raw': rec.get('raw', ''),
+        }
+        records.append(out)
+
+    # Category counts and page ranges (aggregated into parent classes).
+    direct_count = Counter(r['categoryId'] for r in records)
+    own_pages: dict[int, list[int]] = defaultdict(list)
+    for r in records:
+        own_pages[r['categoryId']].append(r['page'])
+
+    agg_count: dict[int, int] = {}
+    agg_pages: dict[int, list[int]] = {}
+
+    def aggregate(cat_id: int) -> None:
+        count = direct_count.get(cat_id, 0)
+        pages = list(own_pages.get(cat_id, []))
+        for child in children.get(cat_id, []):
+            aggregate(child)
+            count += agg_count.get(child, 0)
+            pages.extend(agg_pages.get(child, []))
+        agg_count[cat_id] = count
+        agg_pages[cat_id] = pages
+
+    for root_id in children.get(None, []):
+        aggregate(root_id)
+
+    categories = []
+    for c in raw_categories:
+        pages = agg_pages.get(c['id'], [])
+        categories.append({
+            'id': c['id'],
+            'name': c['name'],
+            'parentId': c['parentId'],
+            'depth': c['depth'],
+            'count': agg_count.get(c['id'], 0),
+            'directCount': direct_count.get(c['id'], 0),
+            'startPage': min(pages) if pages else None,
+            'endPage': max(pages) if pages else None,
+        })
+
+    places = [{'value': k, 'count': v} for k, v in Counter(r['place'] for r in records if r['place']).most_common()]
+    publishers = [{'value': k, 'count': v} for k, v in Counter(r['publisher'] for r in records if r['publisher']).most_common()]
+    year_counts = Counter(r['year'] for r in records if r['year'] is not None)
+    years = [{'year': y, 'count': year_counts.get(y, 0)} for y in range(1949, 1987)]
+
+    # Best-effort order: respect the original category order for facets.
+    total = len(records)
+    main_count = sum(1 for r in records if r['section'] == 'main')
+    minority_count = sum(1 for r in records if r['section'] == 'minority')
+    braille_count = sum(1 for r in records if r['section'] == 'braille')
+
+    data = {
+        'meta': {
+            'title': '全国内部发行图书总目',
+            'subtitle': '1949—1986',
+            'total': total,
+            'catalogPages': 875,
+            'pdfPages': 1000,
+            'generatedAt': datetime.now(timezone.utc).strftime('%Y-%m-%d'),
+            'transcription': (
+                '分类目录的正文由 Transcriber 调用 PaddleOCR-VL（Baidu AI Studio）逐栏转录，'
+                '目录目次辅以 Qwen 3.7 Flash 的行式转录。转录文本再按原书版式切分为书目记录。'
+            ),
+            'referenceCount': None,
+            'reviewed': False,
+            'notes': [
+                '检索范围包括书名、著者/编者/译者、出版地、出版社、出版年、篇幅、开本、定价与附注。',
+                '正文按原书分类编排。由于版式识别偶有并栏或漏行，少数条目的字段可能不完整，条目标有「待核」时可点开原书扫描页对照。',
+                '「原书 N 页」为分类目录的印刷页码；PDF 页码等于原书页码加 18。',
+                '年份分布仅统计能识别出 1949—1986 年之间的出版年；无出版年或误识别的年份不计入图表。',
+            ],
+        },
+        'categories': categories,
+        'places': places,
+        'publishers': publishers,
+        'years': years,
+        'records': records,
+    }
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
+    print(f'{total} records written ({main_count} main, {minority_count} minority, {braille_count} braille)')
+    print(f'skipped: {dict(skipped)}')
+    print(f'json size: {out_path.stat().st_size / 1e6:.1f} MB')
+    print('top publishers:', publishers[:8])
+    print('years with no records:', [y['year'] for y in years if y['count'] == 0])
+    print('review flagged:', sum(1 for r in records if r['review']),
+          'missing publisher:', sum(1 for r in records if not r['publisher']),
+          'missing date:', sum(1 for r in records if not r['date']))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f3efe6" />
+    <meta name="description" content="《全国内部发行图书总目（1949—1986）》检索界面" />
+    <title>内部发行图书总目 · 1949—1986</title>
+    <script>
+      if (!Promise.withResolvers) {
+        Promise.withResolvers = function () {
+          var resolve, reject
+          var promise = new Promise(function (res, rej) { resolve = res; reject = rej })
+          return { promise: promise, resolve: resolve, reject: reject }
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
