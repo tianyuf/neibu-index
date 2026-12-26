@@ -67,3 +67,44 @@ export interface ParsedQuery {
   terms: string[]
   years: number[]
 }
+
+export interface HollisHolding {
+  library: string
+  location: string
+  callNumber: string
+  status: string
+}
+
+export interface HollisMatch {
+  hollisId: string
+  title: string
+  chineseTitle: string
+  creator: string
+  publisher: string
+  year: string
+  url: string
+  holdings: HollisHolding[]
+}
+
+export interface HollisRecord {
+  status: 'held' | 'listed' | 'not_found' | 'error'
+  query: string
+  checkedAt: string
+  error?: string
+  matches: HollisMatch[]
+}
+
+export interface HollisData {
+  meta: {
+    source: string
+    scrapedAt: string
+    totalCatalogRecords: number
+    checked: number
+    held: number
+    listed: number
+    notFound: number
+    errors: number
+    complete: boolean
+  }
+  records: Record<string, HollisRecord>
+}

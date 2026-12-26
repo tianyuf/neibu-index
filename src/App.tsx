@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import type { CatalogData } from './types'
+import type { CatalogData, HollisData } from './types'
 import { buildSearchContexts, parseQuery, runSearch, splitTermsForHighlight } from './search'
 import { SearchBar } from './components/SearchBar'
 import { FilterBar } from './components/FilterBar'
@@ -57,6 +57,7 @@ function buildSubtreeMap(data: CatalogData): Map<number, Set<number>> {
 function App() {
   const initial = useMemo(readInitialParams, [])
   const [data, setData] = useState<CatalogData | null>(null)
+  const [hollis, setHollis] = useState<HollisData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState(initial.q)
   const [categoryId, setCategoryId] = useState<number | null>(initial.cat)
@@ -82,6 +83,13 @@ function App() {
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : '载入失败')
       })
+    // HOLLIS holdings are an optional enrichment; the catalog works without them.
+    fetch('./data/hollis.json')
+      .then((response) => (response.ok ? response.json() as Promise<HollisData> : null))
+      .then((json) => {
+        if (!cancelled && json) setHollis(json)
+      })
+      .catch(() => undefined)
     return () => {
       cancelled = true
     }
@@ -223,14 +231,21 @@ function App() {
           categoryPath={categoryPath}
           sectionLabel={(record) => (record.section === 'minority' ? '少数民族文字' : record.section === 'braille' ? '盲文' : null)}
           pdfUrl={PDF_URL}
+          hollis={hollis?.records}
         />
 
         <footer className="footer">
           <p>
             据《全国内部发行图书总目（1949—1986）》（中国版本图书馆编，中华书局，1988）扫描本整理。
             检索结果供查阅线索之用，著录信息请以原书为准。
-            「查找此书」会把题名带入 WorldCat、Internet Archive、Google Books、HathiTrust、
+            「查找此书」会把题名带入 WorldCat、Harvard HOLLIS、Internet Archive、Google Books、HathiTrust、
             中国国家图书馆与 CALIS 联合目录，检索结果由各站提供。
+            {hollis && (
+              <>
+                {' '}HOLLIS 馆藏为预抓取结果：已核查 {hollis.meta.checked.toLocaleString('zh-CN')} /{' '}
+                {hollis.meta.totalCatalogRecords.toLocaleString('zh-CN')} 条，其中 {hollis.meta.held.toLocaleString('zh-CN')} 条查到馆藏。
+              </>
+            )}
           </p>
           <details className="about-data">
             <summary>关于数据与转录</summary>

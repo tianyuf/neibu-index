@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { SearchResult } from '../search'
-import type { CatalogRecord } from '../types'
+import type { CatalogRecord, HollisHolding, HollisRecord } from '../types'
 import { Highlight } from './Highlight'
-import { catalogueQuery, EXTERNAL_PROVIDERS } from '../providers'
+import { EXTERNAL_PROVIDERS } from '../providers'
 
 interface Props {
   results: SearchResult[]
@@ -12,6 +12,7 @@ interface Props {
   categoryPath: (id: number) => string
   sectionLabel: (record: CatalogRecord) => string | null
   pdfUrl: string
+  hollis?: Record<string, HollisRecord>
 }
 
 function citationOf(record: CatalogRecord): string {
@@ -24,7 +25,52 @@ function citationOf(record: CatalogRecord): string {
   return `${parts.join('').replace(/[,，]\s*$/, '')}.`.replace(/\.\.$/, '.')
 }
 
-export function ResultList({ results, visible, onLoadMore, terms, categoryPath, sectionLabel, pdfUrl }: Props) {
+function locationLabel(value: string): string {
+  const labels: Record<string, string> = {
+    'Harvard Yenching Library': '哈佛燕京图书馆',
+    'Offsite Storage': '馆外储存',
+  }
+  return labels[value] ?? value
+}
+
+function publisherLabel(value: string): string {
+  if (!value) return ''
+  const parts = value.split(' / ').map((part) => part.trim()).filter(Boolean)
+  const chinese = parts.find((part) => /[\u3400-\u9fff]/.test(part))
+  return chinese ?? parts[0] ?? ''
+}
+
+function statusLabel(value: string): string {
+  const labels: Record<string, string> = {
+    available: '可借',
+    unavailable: '不可借',
+    check_holdings: '请查馆藏',
+    'check holdings': '请查馆藏',
+  }
+  return labels[value.toLowerCase()] ?? value
+}
+
+function HoldingList({ holdings }: { holdings: HollisHolding[] }) {
+  return (
+    <ul className="hollis-holdings">
+      {holdings.map((h, index) => {
+        const line = [
+          locationLabel(h.library),
+          locationLabel(h.location),
+          h.callNumber ? `索书号 ${h.callNumber}` : '',
+        ].filter(Boolean).join(' · ')
+        return (
+          <li key={`${h.library}-${h.callNumber}-${index}`}>
+            <span>{line}</span>
+            {h.status && <em title={h.status}>{statusLabel(h.status)}</em>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+export function ResultList({ results, visible, onLoadMore, terms, categoryPath, sectionLabel, pdfUrl, hollis }: Props) {
   const [openId, setOpenId] = useState<number | null>(null)
   const [copiedId, setCopiedId] = useState<number | null>(null)
   const shown = results.slice(0, visible)
@@ -53,6 +99,7 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
       {shown.map(({ record }) => {
         const open = openId === record.id
         const extra = sectionLabel(record)
+        const hollisRecord = hollis?.[String(record.id)]
         const fields = [
           ['出版地', record.place],
           ['出版社', record.publisher],
@@ -63,7 +110,7 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
           ['定价', record.price],
         ].filter(([, value]) => value)
         const citation = citationOf(record)
-        const externalQuery = catalogueQuery(record.title)
+        const matches = hollisRecord?.matches.slice().sort((a, b) => Number(b.holdings.length > 0) - Number(a.holdings.length > 0)) ?? []
 
         return (
           <article key={record.id} className={`book ${open ? 'is-open' : ''}`}>
@@ -87,6 +134,7 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
                   {categoryPath(record.categoryId)}
                   {record.review && <span className="tag tag--review">待核</span>}
                   {extra && <span className="tag">{extra}</span>}
+                  {hollisRecord?.status === 'held' && <span className="tag tag--hollis">HOLLIS 馆藏</span>}
                 </span>
                 <span className="book__more">{open ? '收起 ▴' : '著录详情 ▾'}</span>
               </button>
@@ -114,13 +162,53 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
 
             {open && (
               <div className="book__detail">
+                {hollisRecord && (
+                  <div className="hollis-box">
+                    <div className="hollis-box__head">
+                      <span className="detail-label">Harvard HOLLIS 馆藏核查</span>
+                      <span className="hollis-box__meta">预抓取 {hollisRecord.checkedAt} · 以 HOLLIS 实时页面为准</span>
+                    </div>
+                    {(hollisRecord.status === 'held' || hollisRecord.status === 'listed') && matches.length > 0 ? (
+                      <div className="hollis-matches">
+                        {matches.map((m, index) => (
+                          <div className="hollis-match" key={`${m.hollisId}-${index}`}>
+                            <div className="hollis-match__title">
+                              {m.chineseTitle || m.title}
+                              {m.year && <span> · {m.year}</span>}
+                            </div>
+                            {publisherLabel(m.publisher) && (
+                              <div className="hollis-match__meta">{publisherLabel(m.publisher)}</div>
+                            )}
+                            {m.holdings.length > 0 ? (
+                              <HoldingList holdings={m.holdings} />
+                            ) : (
+                              <div className="hollis-match__none">有目录记录，暂无实体馆藏</div>
+                            )}
+                            {m.url && (
+                              <a className="hollis-match__link" href={m.url} target="_blank" rel="noreferrer">
+                                HOLLIS 记录 ↗
+                              </a>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : hollisRecord.status === 'not_found' ? (
+                      <p className="hollis-empty">预抓取未在 HOLLIS 检到匹配馆藏；可直接用下方链接实时检索。</p>
+                    ) : hollisRecord.status === 'error' ? (
+                      <p className="hollis-empty">本次预抓取未完成；可直接用下方链接实时检索。</p>
+                    ) : (
+                      <p className="hollis-empty">有目录记录，但未解析到实体馆藏。</p>
+                    )}
+                  </div>
+                )}
+
                 <div className="find-copy">
                   <span className="detail-label">在其他目录查找此书</span>
                   <div className="find-copy__links">
                     {EXTERNAL_PROVIDERS.map((provider) => (
                       <a
                         key={provider.id}
-                        href={provider.url(externalQuery)}
+                        href={provider.url(record.title)}
                         target="_blank"
                         rel="noreferrer"
                         title={`在 ${provider.name} 检索《${record.title}》`}
@@ -130,6 +218,7 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
                     ))}
                   </div>
                 </div>
+
                 {record.review && (
                   <p className="review-note">本条转录缺少完整出版信息或含有不确定字词，请对照原书页面核实。</p>
                 )}
