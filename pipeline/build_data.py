@@ -5,11 +5,15 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import audit_repair  # noqa: E402
+import parse_catalog  # noqa: E402
 
 # Common authors whose name + role was sometimes appended to the title by the
 # transcription/parser (e.g. 列宁文稿（第八卷）列宁著).
@@ -22,12 +26,63 @@ KNOWN_AUTHORS = sorted({
     '成于众', '徐金秀',
 }, key=len, reverse=True)
 ROLE_TAIL = r'(?:编著|主编|等译|等编|执笔|著|译|编)'
-AUTHOR_ROLE_TAIL = r'(?:编著|主编|编译|执笔|著|译|编)'
+JUNK_FRAGMENTS = {
+    '目', '·', '上', '书', '名', '索', '引', '【', '《', '（', '〔', '中共', '世界', '中华',
+    '中国', '北京', '上海', '天津', '重庆', '河北', '山西', '安徽', '山东', '青海', '湖南',
+    '湖北', '广东', '广西', '四川', '贵州', '云南', '陕西', '甘肃', '宁夏', '新疆', '西藏',
+    '内蒙古', '太原', '西宁', '兰州', '西安', '成都', '昆明', '贵阳', '南宁', '广州',
+    '武汉', '长沙', '集）',
+}
+
+
+SERIES_NOTE_RE = re.compile(r'中国文化史丛书')
+SERIES_PRICE_LINE_RE = re.compile(r'^(?:平装|精装|全套|定价|压膜|装\s*\d)|^\d+(?:\.\d+)?元')
+
+
+def is_series_note_only(raw: str) -> bool:
+    """True if every meaningful line belongs to a 中国文化史丛书 series note."""
+    lines = [l.strip() for l in (raw or '').splitlines() if l.strip()]
+    for line in lines:
+        if SERIES_NOTE_RE.search(line):
+            continue
+        if SERIES_PRICE_LINE_RE.match(line) and '元' in line:
+            continue
+        if re.match(r'^【', line):
+            continue
+        return False
+    return True
+
+
+def strip_series_note(raw: str) -> str:
+    """Remove 中国文化史丛书 price/series-note lines from a raw transcription."""
+    out: list[str] = []
+    for line in (raw or '').splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if SERIES_NOTE_RE.search(s):
+            continue
+        if SERIES_PRICE_LINE_RE.match(s) and '元' in s and ('平装' in s or '精装' in s or '定价' in s):
+            continue
+        if re.match(r'^【', s) and ('影印' in s or '商务印书馆' in s or '译出' in s):
+            continue
+        out.append(s)
+    return '\n'.join(out)
+
+
+def is_junk_title(title: str) -> bool:
+    return bool(
+        len(title) <= 1 or title in JUNK_FRAGMENTS or title[0] in '）】》〕，。；：|'
+        or (title.startswith('|') and len(title) <= 4)
+        or re.fullmatch(r'[\d.．元\-—\s]+', title)
+        or re.match(r'^\d+(?:\.\d+)?元', title)
+    )
+AUTHOR_ROLE_TAIL = r'(?:编著|主编|编译|编写|执笔|著|译|编)'
 SURNAMES = set(
     '王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余'
     '杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史'
     '陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤华柳鲁齐傅奚殷卫成伍章蓝辛迟盖展屠盛童颜倪庄'
-    '翟阮闵季庞樊兰梅保代斯米索拉达铁海沙哈库艾热依帕吐买木玉亚古柯源帅'
+    '翟阮闵季庞樊兰梅保代斯米索拉达铁海沙哈库艾热依帕吐买木玉亚古柯源帅丘屈'
 )
 COMPOUND_SURNAMES = (
     '欧阳', '太史', '端木', '上官', '司马', '东方', '独孤', '南宫', '闻人', '夏侯', '诸葛',
@@ -249,30 +304,40 @@ def main() -> None:
         for old, new in resp_replacements:
             if old in responsibility:
                 responsibility = responsibility.replace(old, new)
-        title, responsibility = rebuild_bracket_title(title, responsibility, rec.get('raw', ''))
+        raw_text = rec.get('raw', '')
+        if SERIES_NOTE_RE.search(raw_text):
+            if is_series_note_only(raw_text):
+                skipped['series_note'] += 1
+                continue
+            raw_text = strip_series_note(raw_text)
+            title, responsibility = '', ''
+        title, responsibility = rebuild_bracket_title(title, responsibility, raw_text)
         title, responsibility = split_trailing_author(title, responsibility)
         for _ in range(3):
             new_title, new_resp = split_attached_author(title, responsibility)
             if (new_title, new_resp) == (title, responsibility):
                 break
             title, responsibility = new_title, new_resp
-        title, responsibility = fix_title_from_raw(title, responsibility, rec.get('raw', ''))
+        title, responsibility = fix_title_from_raw(title, responsibility, raw_text)
+        # A record whose pre-repair title was rejected as junk stays skipped;
+        # this keeps record numbering stable for the HOLLIS index.
+        pre_repair_junk = bool(title) and is_junk_title(title)
+        if not title or audit_repair.looks_malformed(title, responsibility, raw_text):
+            repaired = audit_repair.repair_title_responsibility(raw_text, parse_catalog.has_imprint_cue)
+            if repaired:
+                new_title, new_resp = repaired
+                title, responsibility = split_trailing_author(new_title, new_resp)
+                for _ in range(3):
+                    new_title, new_resp = split_attached_author(title, responsibility)
+                    if (new_title, new_resp) == (title, responsibility):
+                        break
+                    title, responsibility = new_title, new_resp
         if not title or len(title) > 240:
             skipped['title'] += 1
             continue
         # Reject fragments left over from a running header, a stray price or
         # an unmatched opener (these are not book titles).
-        junk_fragments = {
-            '目', '·', '上', '书', '名', '索', '引', '【', '《', '（', '〔', '中共', '世界', '中华',
-            '中国', '北京', '上海', '天津', '重庆', '河北', '山西', '安徽', '山东', '青海', '湖南',
-            '湖北', '广东', '广西', '四川', '贵州', '云南', '陕西', '甘肃', '宁夏', '新疆', '西藏',
-            '内蒙古', '太原', '西宁', '兰州', '西安', '成都', '昆明', '贵阳', '南宁', '广州',
-            '武汉', '长沙', '集）',
-        }
-        if (len(title) <= 1 or title in junk_fragments or title[0] in '）】》〕，。；：|'
-                or (title.startswith('|') and len(title) <= 4)
-                or re.fullmatch(r'[\d.．元\-—\s]+', title)
-                or re.match(r'^\d+(?:\.\d+)?元', title)):
+        if pre_repair_junk or is_junk_title(title):
             skipped['fragment'] += 1
             continue
         year = rec.get('year')

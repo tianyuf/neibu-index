@@ -6,11 +6,11 @@ Live site: [tianyuf.github.io/neibu-index](https://tianyuf.github.io/neibu-index
 
 ## Corpus at a glance
 
-- **17,779 records** from 875 classified catalog pages (plus the table of contents)
+- **17,749 records** from 875 classified catalog pages (plus the table of contents)
 - **24 top-level classes**, 1,017 subcategories
-- **17,450 ordinary books**, 320 minority-language books, 9 Braille books
-- **16,190 records** with a recognised publication year between 1949 and 1986
-- **777 publishers** and **50 publication places**
+- **17,420 ordinary books**, 320 minority-language books, 9 Braille books
+- **16,189 records** with a recognised publication year between 1949 and 1986
+- **776 publishers** and **50 publication places**
 
 Published descriptions of the printed bibliography give 18,301 entries. The difference is mostly lines skipped by the layout model, particularly where a title and imprint share one line; the interface is therefore a discovery aid, with a link to the original scan page in every expanded record.
 
@@ -112,7 +112,7 @@ Pushes to `main` build and deploy the site through GitHub Actions to GitHub Page
 
 - The catalog is machine-transcribed and machine-structured. It is a discovery aid, not a replacement for the printed bibliography.
 - PaddleOCR-VL occasionally merges or omits a line, or misreads a digit. Records with missing imprint information or explicit doubt markers are marked **待核** in the interface; missing fields can be checked via the 原书 page link.
-- The extraction contains 17,779 records against roughly 18,301 entries in published descriptions of the printed book. Some entries whose titles the model skipped are not recoverable without a second pass; a handful of malformed fragments were filtered out. `pipeline/corrections.json` holds curated fixes for known transcription slips, and `build_data.py` moves appended author/responsibility phrases back out of titles.
+- The extraction contains 17,749 records against roughly 18,301 entries in published descriptions of the printed book. Some entries whose titles the model skipped are not recoverable without a second pass; a handful of malformed fragments were filtered out. `pipeline/corrections.json` holds curated fixes for known transcription slips, and `build_data.py` moves appended author/responsibility phrases back out of titles.
 - **HOLLIS holdings are a point-in-time pre-scrape**, not a live feed. Matches are accepted only when title (traditional/simplified folded), year/volume and basic publication evidence agree, but a title can still have several editions; inspect the linked HOLLIS record before requesting a copy. Availability and call numbers change.
 - Where a line cannot be assigned to a bibliographic field, it remains in the record's raw transcription. Nothing is silently discarded.
 - Catalog page numbers are the printed page numbers of the classified catalog. PDF pages are offset by 18 (`PDF page = printed page + 18`).
