@@ -72,7 +72,7 @@ function App() {
 
   useEffect(() => {
     let cancelled = false
-    fetch('./data/catalog.json')
+    fetch('./data/catalog.json', { cache: 'no-cache' })
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return response.json() as Promise<CatalogData>
@@ -84,7 +84,7 @@ function App() {
         if (!cancelled) setError(err instanceof Error ? err.message : '载入失败')
       })
     // HOLLIS holdings are an optional enrichment; the catalog works without them.
-    fetch('./data/hollis.json')
+    fetch('./data/hollis.json', { cache: 'no-cache' })
       .then((response) => (response.ok ? response.json() as Promise<HollisData> : null))
       .then((json) => {
         if (!cancelled && json) setHollis(json)

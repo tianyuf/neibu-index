@@ -131,13 +131,15 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
 
             {open && (
               <div className="book__detail">
-                {hollisRecord && (
-                  <div className="hollis-box">
-                    <div className="hollis-box__head">
-                      <span className="detail-label">Harvard HOLLIS holdings</span>
+                <div className="hollis-box">
+                  <div className="hollis-box__head">
+                    <span className="detail-label">Harvard HOLLIS holdings</span>
+                    {hollisRecord && (
                       <span className="hollis-box__meta">Pre-scraped {hollisRecord.checkedAt} · verify on HOLLIS</span>
-                    </div>
-                    {(hollisRecord.status === 'held' || hollisRecord.status === 'recap' || hollisRecord.status === 'listed') && matches.length > 0 ? (
+                    )}
+                  </div>
+                  {hollisRecord ? (
+                    (hollisRecord.status === 'held' || hollisRecord.status === 'recap' || hollisRecord.status === 'listed') && matches.length > 0 ? (
                       <div className="hollis-matches">
                         {matches.map((m, index) => (
                           <div className="hollis-match" key={`${m.hollisId}-${index}`}>
@@ -175,9 +177,11 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
                       <p className="hollis-empty">Pre-scrape did not complete for this record; use the link below to search live.</p>
                     ) : (
                       <p className="hollis-empty">Catalog record found, but no holdings were returned.</p>
-                    )}
-                  </div>
-                )}
+                    )
+                  ) : (
+                    <p className="hollis-empty">No pre-scraped HOLLIS data is loaded for this record yet; use the link below to search live. If you have visited before, refresh the page to load the latest data.</p>
+                  )}
+                </div>
 
                 <div className="find-copy">
                   <span className="detail-label">在其他目录查找此书</span>
