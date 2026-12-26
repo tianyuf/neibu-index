@@ -75,6 +75,15 @@ export interface HollisHolding {
   status: string
 }
 
+export interface HollisHoldingDetail {
+  library: string
+  location: string
+  callNumber: string
+  status: string
+  availabilityStatement: string
+  holdings: string[]
+}
+
 export interface HollisMatch {
   hollisId: string
   title: string
@@ -87,6 +96,7 @@ export interface HollisMatch {
   recap?: boolean
   deliveryCategory?: string
   availability?: string
+  holdingDetails?: HollisHoldingDetail[]
   holdings: HollisHolding[]
 }
 

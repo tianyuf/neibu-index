@@ -6,11 +6,11 @@ Live site: [tianyuf.github.io/neibu-index](https://tianyuf.github.io/neibu-index
 
 ## Corpus at a glance
 
-- **17,776 records** from 875 classified catalog pages (plus the table of contents)
+- **17,779 records** from 875 classified catalog pages (plus the table of contents)
 - **24 top-level classes**, 1,017 subcategories
-- **17,447 ordinary books**, 320 minority-language books, 9 Braille books
-- **16,179 records** with a recognised publication year between 1949 and 1986
-- **783 publishers** and **50 publication places**
+- **17,450 ordinary books**, 320 minority-language books, 9 Braille books
+- **16,190 records** with a recognised publication year between 1949 and 1986
+- **777 publishers** and **50 publication places**
 
 Published descriptions of the printed bibliography give 18,301 entries. The difference is mostly lines skipped by the layout model, particularly where a title and imprint share one line; the interface is therefore a discovery aid, with a link to the original scan page in every expanded record.
 
@@ -45,8 +45,10 @@ Scripts live in `pipeline/`:
 | `prepare_crops.py` | Render pages externally at 300 dpi, find the two-column gutter and crop each column for transcription |
 | `build_categories.py` | Merge the two transcriptions of the table of contents into the ordered category list |
 | `parse_catalog.py` | Group transcribed lines into catalog records and parse fields |
-| `build_data.py` | Build `public/data/catalog.json` and aggregate facets |
+| `build_data.py` | Build `public/data/catalog.json`, apply corrections/normalisation and aggregate facets |
+| `corrections.json` | Curated fixes for known transcription errors |
 | `scrape_hollis.py` | Resumable pre-scrape of Harvard HOLLIS catalog records and holdings |
+| `enrich_hollis_holdings.py` | Fetch holding statements (`Holdings v. 1-12`) and availability statements (`from:10 until:11`) for held records |
 | `build_hollis.py` | Turn the HOLLIS cache into the static `public/data/hollis.json` |
 
 ### Harvard HOLLIS pre-scrape
@@ -59,9 +61,13 @@ python3 pipeline/scrape_hollis.py --sample-every 35 --workers 4 --delay 0.15 --o
 # or a range / specific ids
 python3 pipeline/scrape_hollis.py --start 1 --end 500 --workers 4
 python3 pipeline/scrape_hollis.py --ids 38,39,354,9414
+# add volume/availability statements to held records (resumable)
+python3 pipeline/enrich_hollis_holdings.py --cache work/hollis_cache.jsonl --out work/hollis_enriched.jsonl
 # turn the cache into the file read by the site
-python3 pipeline/build_hollis.py
+python3 pipeline/build_hollis.py --overlay work/hollis_enriched.jsonl
 ```
+
+The holding-details pass uses HOLLIS's per-holding ILS service to record items such as `Holdings v. 1-12` and `from:10 until:11` alongside the library, location, call number and availability. These fields are shown verbatim in English.
 
 The site loads `public/data/hollis.json`; records that have not been pre-scraped simply show the Harvard HOLLIS search link without a holdings badge. The footer reports how many records have been checked.
 
@@ -106,7 +112,7 @@ Pushes to `main` build and deploy the site through GitHub Actions to GitHub Page
 
 - The catalog is machine-transcribed and machine-structured. It is a discovery aid, not a replacement for the printed bibliography.
 - PaddleOCR-VL occasionally merges or omits a line, or misreads a digit. Records with missing imprint information or explicit doubt markers are marked **待核** in the interface; missing fields can be checked via the 原书 page link.
-- The extraction contains 17,776 records against roughly 18,301 entries in published descriptions of the printed book. Some entries whose titles the model skipped are not recoverable without a second pass; a handful of malformed fragments were filtered out.
+- The extraction contains 17,779 records against roughly 18,301 entries in published descriptions of the printed book. Some entries whose titles the model skipped are not recoverable without a second pass; a handful of malformed fragments were filtered out. `pipeline/corrections.json` holds curated fixes for known transcription slips, and `build_data.py` moves appended author/responsibility phrases back out of titles.
 - **HOLLIS holdings are a point-in-time pre-scrape**, not a live feed. Matches are accepted only when title (traditional/simplified folded), year/volume and basic publication evidence agree, but a title can still have several editions; inspect the linked HOLLIS record before requesting a copy. Availability and call numbers change.
 - Where a line cannot be assigned to a bibliographic field, it remains in the record's raw transcription. Nothing is silently discarded.
 - Catalog page numbers are the printed page numbers of the classified catalog. PDF pages are offset by 18 (`PDF page = printed page + 18`).

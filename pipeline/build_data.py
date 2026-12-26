@@ -44,6 +44,20 @@ def split_trailing_author(title: str, responsibility: str) -> tuple[str, str]:
     return title, responsibility
 
 
+def fix_title_from_raw(title: str, responsibility: str, raw: str) -> tuple[str, str]:
+    """If the title field holds only a trailing responsibility phrase, pull the
+    real title prefix out of the raw first line."""
+    if not re.search(r'(?:编印|翻印|选印|编译|主编|编著|著|译|编)$', title):
+        return title, responsibility
+    first = (raw or '').splitlines()[0].strip() if raw else ''
+    if first.endswith(title) and len(first) > len(title) + 1:
+        prefix = first[:-len(title)].strip(' ，,。；;：:')
+        if len(prefix) >= 2:
+            new_resp = title if not responsibility else f'{title}；{responsibility}'
+            return prefix, new_resp
+    return title, responsibility
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--records', default=str(ROOT / 'work/parsed_records.json'))
@@ -85,6 +99,7 @@ def main() -> None:
             if old in responsibility:
                 responsibility = responsibility.replace(old, new)
         title, responsibility = split_trailing_author(title, responsibility)
+        title, responsibility = fix_title_from_raw(title, responsibility, rec.get('raw', ''))
         if not title or len(title) > 240:
             skipped['title'] += 1
             continue

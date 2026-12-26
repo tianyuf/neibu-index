@@ -79,6 +79,17 @@ def main() -> None:
                 'recap': bool(m.get('recap')),
                 'deliveryCategory': m.get('deliveryCategory') or '',
                 'availability': m.get('availability') or '',
+                'holdingDetails': [
+                    {
+                        'library': d.get('library') or '',
+                        'location': d.get('location') or '',
+                        'callNumber': d.get('callNumber') or '',
+                        'status': d.get('status') or '',
+                        'availabilityStatement': d.get('availabilityStatement') or '',
+                        'holdings': [str(x) for x in (d.get('holdings') or []) if str(x).strip()],
+                    }
+                    for d in (m.get('holdingDetails') or [])
+                ],
                 'holdings': holdings,
             })
         matches.sort(key=lambda m: 0 if m['holdings'] else 1)

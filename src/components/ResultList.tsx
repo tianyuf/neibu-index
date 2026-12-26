@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { SearchResult } from '../search'
-import type { CatalogRecord, HollisHolding, HollisRecord } from '../types'
+import type { CatalogRecord, HollisHolding, HollisHoldingDetail, HollisRecord } from '../types'
 import { Highlight } from './Highlight'
 import { EXTERNAL_PROVIDERS } from '../providers'
 
@@ -28,6 +28,30 @@ function HoldingList({ holdings }: { holdings: HollisHolding[] }) {
           <li key={`${h.library}-${h.callNumber}-${index}`}>
             <span>{line}</span>
             {h.status && <em title={h.status}>{h.status}</em>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function HoldingDetailList({ details }: { details: HollisHoldingDetail[] }) {
+  return (
+    <ul className="hollis-holdings hollis-holdings--detailed">
+      {details.map((h, index) => {
+        const line = [
+          h.library,
+          h.location,
+          h.callNumber ? `Call Number ${h.callNumber}` : '',
+        ].filter(Boolean).join(' · ')
+        return (
+          <li key={`${h.library}-${h.location}-${h.callNumber}-${index}`}>
+            <div className="hollis-holding__row">
+              <span>{line}</span>
+              {h.status && <em title={h.status}>{h.status}</em>}
+            </div>
+            {h.availabilityStatement && <div className="hollis-holding__stmt">{h.availabilityStatement}</div>}
+            {h.holdings.length > 0 && <div className="hollis-holding__stmt">Holdings {h.holdings.join(' ; ')}</div>}
           </li>
         )
       })}
@@ -124,7 +148,9 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
                             {m.creator && <div className="hollis-match__meta">{m.creator}</div>}
                             {m.publisher && <div className="hollis-match__meta">{m.publisher}</div>}
                             {m.holdings.length > 0 ? (
-                              <HoldingList holdings={m.holdings} />
+                              m.holdingDetails && m.holdingDetails.length > 0
+                                ? <HoldingDetailList details={m.holdingDetails} />
+                                : <HoldingList holdings={m.holdings} />
                             ) : m.recap ? (
                               <>
                                 <div className="hollis-match__recap">Offsite Shared Collection (ReCAP) · Check access options</div>
