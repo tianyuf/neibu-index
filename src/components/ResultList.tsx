@@ -94,15 +94,6 @@ export function ResultList({ results, visible, onLoadMore, terms, categoryPath, 
               </button>
               <div className="book__side">
                 <span className="book__year">{record.year ?? '—'}</span>
-                <a
-                  className="book__scan"
-                  href={`${pdfUrl}#page=${record.pdfPage}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={`在新标签页打开原书 PDF 第 ${record.pdfPage} 页`}
-                >
-                  原书第 {record.page} 页 ↗
-                </a>
                 <button
                   type="button"
                   className="book__find"

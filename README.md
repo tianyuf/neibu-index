@@ -12,7 +12,7 @@ Live site: [tianyuf.github.io/neibu-index](https://tianyuf.github.io/neibu-index
 - **16,179 records** with a recognised publication year between 1949 and 1986
 - **783 publishers** and **50 publication places**
 
-Published descriptions of the printed bibliography give 18,301 entries. The difference is mostly lines skipped by the layout model, particularly where a title and imprint share one line; the interface is therefore a discovery aid, with the original scan beside every record.
+Published descriptions of the printed bibliography give 18,301 entries. The difference is mostly lines skipped by the layout model, particularly where a title and imprint share one line; the interface is therefore a discovery aid, with a link to the original scan page in every expanded record.
 
 ## What is in the interface
 
@@ -21,7 +21,7 @@ Published descriptions of the printed bibliography give 18,301 entries. The diff
 - **Original classification preserved:** choose a top-level class and then a subcategory from the transcribed table of contents; every result shows its full classification path.
 - **Filters** for classification, publication year (1949–1986), publisher, place, and section (ordinary books, minority-language books, Braille), plus sorting.
 - **Expandable records:** click a title to see the complete bibliographic fields, notes and raw transcription.
-- **Original page link:** 「原书第 N 页」 opens the source PDF in a new tab at that page (`#page=N`). No PDF.js is bundled.
+- **Original page link:** inside the expanded record, 「查看原书扫描」 opens the source PDF in a new tab at that page (`#page=N`). No PDF.js is bundled.
 - **查找此书:** every record carries one-click title searches on WorldCat, Harvard HOLLIS, Internet Archive, Google Books, HathiTrust, the National Library of China OPAC and the CALIS union catalogue of Chinese university libraries.
 - **Harvard HOLLIS holdings:** records that have been pre-scraped show matched Harvard catalog records, holding libraries, locations, call numbers and availability, plus a link to the exact HOLLIS record. A green **HOLLIS 馆藏** tag marks books with a matched Harvard holding. HOLLIS fields (title, creator, publisher, location, call number, status) are displayed in their original catalogue form, without translation or localisation.
 - **HOLLIS ReCAP records:** records whose best match is an `HVD_RECAP` / `EXTERNAL-P` record are tagged **HOLLIS ReCAP** instead. These belong to the Offsite Shared Collection (ReCAP), which includes partner-library material (Columbia, Princeton, NYPL). HOLLIS shows them with “Check access options” for Harvard affiliates rather than a Harvard location and call number, so they are kept distinct from ordinary Harvard holdings.
