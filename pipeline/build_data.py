@@ -11,19 +11,52 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Common authors whose name + role was sometimes appended to the title by the
+# transcription/parser (e.g. 列宁文稿（第八卷）列宁著).
+KNOWN_AUTHORS = sorted({
+    '马克思', '恩格斯', '列宁', '斯大林', '毛泽东', '周恩来', '刘少奇', '朱德', '邓小平',
+    '陈云', '鲁迅', '孙中山', '李大钊', '瞿秋白', '郭沫若', '艾思奇', '杨献珍', '任继愈',
+    '冯定', '范文澜', '翦伯赞', '吕振羽', '侯外庐', '胡绳', '胡乔木',
+}, key=len, reverse=True)
+ROLE_TAIL = r'(?:编著|主编|等译|等编|著|译|编)'
+
 
 def clean_text(value: str) -> str:
     return ' '.join((value or '').split()).strip(' ，,。；;：:')
+
+
+def split_trailing_author(title: str, responsibility: str) -> tuple[str, str]:
+    """Move a trailing 作者+著/编/译 out of the title into responsibility."""
+    for author in KNOWN_AUTHORS:
+        author_pat = r'\s*'.join(re.escape(ch) for ch in author)
+        m = re.match(rf'^(?P<title>.+?)[\s\u3000]*{author_pat}\s*(?P<role>{ROLE_TAIL})$', title)
+        if not m:
+            continue
+        clean_title = m.group('title').strip(' ，,。；;：:')
+        if len(clean_title) < 2:
+            continue
+        tail = f'{author}{m.group("role")}'
+        if responsibility:
+            new_resp = responsibility if responsibility.startswith(tail) else f'{tail}；{responsibility}'
+        else:
+            new_resp = tail
+        return clean_title, new_resp
+    return title, responsibility
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--records', default=str(ROOT / 'work/parsed_records.json'))
     ap.add_argument('--categories', default=str(ROOT / 'work/categories.json'))
+    ap.add_argument('--corrections', default=str(ROOT / 'pipeline/corrections.json'))
     ap.add_argument('--out', default=str(ROOT / 'public/data/catalog.json'))
     args = ap.parse_args()
 
     parsed = json.loads(Path(args.records).read_text())
+    corrections_path = Path(args.corrections)
+    corrections = json.loads(corrections_path.read_text()) if corrections_path.exists() else {}
+    title_replacements = corrections.get('title_replacements', [])
+    resp_replacements = corrections.get('responsibility_replacements', [])
     raw_categories = json.loads(Path(args.categories).read_text())
     records_in = parsed['records']
 
@@ -44,6 +77,14 @@ def main() -> None:
     skipped = Counter()
     for rec in records_in:
         title = clean_text(rec.get('title', ''))
+        responsibility = clean_text(rec.get('responsibility', ''))
+        for old, new in title_replacements:
+            if old in title:
+                title = title.replace(old, new)
+        for old, new in resp_replacements:
+            if old in responsibility:
+                responsibility = responsibility.replace(old, new)
+        title, responsibility = split_trailing_author(title, responsibility)
         if not title or len(title) > 240:
             skipped['title'] += 1
             continue
@@ -82,7 +123,7 @@ def main() -> None:
         out = {
             'id': len(records) + 1,
             'title': title,
-            'responsibility': clean_text(rec.get('responsibility', '')),
+            'responsibility': responsibility,
             'place': clean_text(rec.get('place', '')),
             'publisher': clean_text(rec.get('publisher', '')),
             'date': clean_text(rec.get('date', '')),
