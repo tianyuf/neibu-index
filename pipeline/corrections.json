@@ -1,6 +1,9 @@
 {
   "title_replacements": [
-    ["列宁文稿（第八卷）列尔著、", "列宁文稿（第八卷）列宁著"]
+    [
+      "列宁文稿（第八卷）列尔著、",
+      "列宁文稿（第八卷）列宁著"
+    ]
   ],
   "responsibility_replacements": [],
   "record_fixes": [
@@ -9,6 +12,267 @@
       "set": {
         "date": "1964.12",
         "year": 1964
+      }
+    },
+    {
+      "page": 10,
+      "match_title": "举世悼念毛泽东主席新华通讯社编译",
+      "set": {
+        "title": "举世悼念毛泽东主席",
+        "responsibility": "新华通讯社编译"
+      }
+    },
+    {
+      "page": 462,
+      "match_title": "举世悼念周恩来总理新华通讯社编译",
+      "set": {
+        "title": "举世悼念周恩来总理",
+        "responsibility": "新华通讯社编译"
+      }
+    },
+    {
+      "page": 272,
+      "match_title": "高中语文课本一、三、五册古文翻译",
+      "set": {
+        "responsibility": "福建师范学院中文系中国古典文学教研室译"
+      }
+    },
+    {
+      "page": 311,
+      "match_title": "英文正误示范",
+      "set": {
+        "responsibility": "张立贯编著"
+      }
+    },
+    {
+      "page": 378,
+      "match_title": "〔美〕",
+      "set": {
+        "title": "〔美〕海斯等著",
+        "responsibility": "中央民族学院研究室译"
+      }
+    },
+    {
+      "page": 390,
+      "match_title": "中华民国史资料丛稿（译稿）一号作战之二湖南会 日本防卫厅防卫研究所战史研究室著",
+      "set": {
+        "title": "中华民国史资料丛稿（译稿）一号作战之二湖南会战（下册）",
+        "responsibility": "日本防卫厅防卫研究所战史研究室著；天津市政协编译委员会译"
+      }
+    },
+    {
+      "page": 421,
+      "match_title": "吉林文史资料（第八辑）（流浪的王妃——满州宫廷的悲剧）爱新觉",
+      "set": {
+        "title": "吉林文史资料（第八辑）（流浪的王妃——满州宫廷的悲剧）",
+        "responsibility": "爱新觉罗·浩著；于泾等译"
+      }
+    },
+    {
+      "page": 450,
+      "match_title": "东非",
+      "set": {
+        "title": "东非史简编",
+        "responsibility": "佐伊·马什、G. W. 金斯诺思合著；伍彤之译"
+      }
+    },
+    {
+      "page": 460,
+      "match_title": "委内瑞",
+      "set": {
+        "title": "委内瑞拉史",
+        "responsibility": "〔委〕吉利尔莫·莫隆著；〔英〕约翰·斯特里特编译；吉林大学外语系翻译组译"
+      }
+    },
+    {
+      "page": 147,
+      "match_title": "中国人民解放军战",
+      "set": {
+        "title": "中国人民解放军战史简编",
+        "responsibility": "军事学院《战史简编》编写组编"
+      }
+    },
+    {
+      "page": 205,
+      "match_title": "龙钢双革经验汇编（之二：基本建设部分）（冶金工业先进经验）龙烟钢",
+      "set": {
+        "title": "龙钢双革经验汇编（之二：基本建设部分）（冶金工业先进经验）",
+        "responsibility": "龙烟钢铁公司编"
+      }
+    },
+    {
+      "page": 242,
+      "match_title": "公文档案管理法",
+      "set": {
+        "responsibility": "傅振伦著"
+      }
+    },
+    {
+      "page": 135,
+      "match_title": "我国现行宪法的诞生",
+      "set": {
+        "responsibility": "肖蔚云编"
+      }
+    },
+    {
+      "page": 313,
+      "match_title": "KK商标入门",
+      "set": {
+        "responsibility": "陈容柏编著"
+      }
+    },
+    {
+      "page": 330,
+      "match_title": "中国韵文史（上下册）",
+      "set": {
+        "responsibility": "王鹤仪编译"
+      }
+    },
+    {
+      "page": 336,
+      "match_title": "鲁迅杂文选释",
+      "set": {
+        "responsibility": "许钦文编"
+      }
+    },
+    {
+      "page": 746,
+      "match_title": "钢珠式精密蜗轮副",
+      "set": {
+        "responsibility": "方自达、朱民生编"
+      }
+    },
+    {
+      "page": 753,
+      "match_title": "火炮防蚀工艺",
+      "set": {
+        "responsibility": "李名儒编著"
+      }
+    },
+    {
+      "page": 809,
+      "match_title": "西餐菜谱",
+      "set": {
+        "responsibility": "张裕荣编；黑龙江省北方大厦《西餐菜谱》编写组整理"
+      }
+    },
+    {
+      "page": 149,
+      "match_title": "空间战争的幽灵",
+      "set": {
+        "responsibility": "孙鸿章编著"
+      }
+    },
+    {
+      "page": 67,
+      "match_title": "后期的陈独秀及其文章选编张永通、刘",
+      "set": {
+        "title": "后期的陈独秀及其文章选编",
+        "responsibility": "张永通、刘傅学编"
+      }
+    },
+    {
+      "page": 116,
+      "match_title": "华沙条约罗宾·艾莉森",
+      "set": {
+        "title": "华沙条约",
+        "responsibility": "罗宾·艾莉森·雷明顿著；上海师范大学历史系世界史翻译组译"
+      }
+    },
+    {
+      "page": 546,
+      "match_title": "振动学基础北京航空学院张世基等编",
+      "set": {
+        "title": "振动学基础",
+        "responsibility": "北京航空学院张世基等编"
+      }
+    },
+    {
+      "page": 119,
+      "match_title": "访美观感中国社会科学院访美代表团著",
+      "set": {
+        "title": "访美观感",
+        "responsibility": "中国社会科学院访美代表团著"
+      }
+    },
+    {
+      "page": 592,
+      "match_title": "节制生育问答河北省卫生厅主编",
+      "set": {
+        "title": "节制生育问答",
+        "responsibility": "河北省卫生厅主编"
+      }
+    },
+    {
+      "page": 809,
+      "match_title": "文化服装讲座（4）",
+      "set": {
+        "title": "文化服装讲座（4）童装编",
+        "responsibility": "日本文化服装学院、文化女子大学编"
+      }
+    },
+    {
+      "page": 315,
+      "match_title": "最新英汉活用辞典",
+      "set": {
+        "responsibility": "许清梯译"
+      }
+    },
+    {
+      "page": 51,
+      "match_title": "鲍威尔言论（机会主义、修正主义资料选编） 中共中央马克思、恩格斯、列宁、斯大林著作编译",
+      "set": {
+        "title": "鲍威尔言论（机会主义、修正主义资料选编）",
+        "responsibility": "中共中央马克思、恩格斯、列宁、斯大林著作编译局资料室编"
+      }
+    },
+    {
+      "page": 48,
+      "match_title": "福尔马尔文选",
+      "set": {
+        "responsibility": "〔德〕福尔马尔著；中共中央马克思恩格斯列宁斯大林著作编译局国际共运史研究室编"
+      }
+    },
+    {
+      "page": 31,
+      "match_title": "感觉的分析",
+      "set": {
+        "responsibility": "〔奥地利〕马赫著；洪谦等译"
+      }
+    },
+    {
+      "page": 383,
+      "match_title": "中国历史文选（上册）",
+      "set": {
+        "responsibility": "周予同主编"
+      }
+    },
+    {
+      "page": 383,
+      "match_title": "中国史纲要（中册）",
+      "set": {
+        "responsibility": "翦伯赞主编"
+      }
+    },
+    {
+      "page": 464,
+      "match_title": "河上肇自传（下卷）",
+      "set": {
+        "responsibility": "【日】河上肇著；储元熹译"
+      }
+    },
+    {
+      "page": 113,
+      "match_title": "杰斐逊文选",
+      "set": {
+        "responsibility": "[美] 菲利普·方纳编；王华译"
+      }
+    },
+    {
+      "page": 107,
+      "match_title": "俄国人（下册）",
+      "set": {
+        "responsibility": "〔美〕赫德里克·史密斯著；上海《国际问题资料》编辑组译"
       }
     }
   ]

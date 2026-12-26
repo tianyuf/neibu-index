@@ -18,9 +18,140 @@ KNOWN_AUTHORS = sorted({
     '陈云', '鲁迅', '孙中山', '李大钊', '瞿秋白', '郭沫若', '艾思奇', '杨献珍', '任继愈',
     '冯定', '范文澜', '翦伯赞', '吕振羽', '侯外庐', '胡绳', '胡乔木', '华罗庚', '蔡元培',
     '王亚南', '傅统先', '冯友兰', '杨荣国', '许之桢', '王荫庭', '陈顾远', '朱曾汶',
-    '徐孟瑞', '李何林', '李华生', '韩向阳', '徐万桩', '姜华林',
+    '徐孟瑞', '李何林', '李华生', '韩向阳', '徐万桩', '姜华林', '吴杜左', '殷钟麒',
+    '成于众', '徐金秀',
 }, key=len, reverse=True)
 ROLE_TAIL = r'(?:编著|主编|等译|等编|执笔|著|译|编)'
+AUTHOR_ROLE_TAIL = r'(?:编著|主编|编译|执笔|著|译|编)'
+SURNAMES = set(
+    '王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余'
+    '杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史'
+    '陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤华柳鲁齐傅奚殷卫成伍章蓝辛迟盖展屠盛童颜倪庄'
+    '翟阮闵季庞樊兰梅保代斯米索拉达铁海沙哈库艾热依帕吐买木玉亚古柯源帅'
+)
+COMPOUND_SURNAMES = (
+    '欧阳', '太史', '端木', '上官', '司马', '东方', '独孤', '南宫', '闻人', '夏侯', '诸葛',
+    '尉迟', '皇甫', '濮阳', '申屠', '公孙', '慕容', '宇文', '司徒', '司空', '轩辕', '令狐',
+    '呼延', '西门', '第五', '爱新觉罗',
+)
+ORIGIN_MARKERS = {
+    '苏', '美', '英', '法', '德', '日', '俄', '南', '加', '澳', '意', '荷', '比', '匈', '捷',
+    '保', '罗', '波', '瑞', '希', '印', '土', '伊', '埃', '蒙', '朝', '越', '古', '巴', '墨',
+    '智', '秘', '丹', '挪', '芬', '冰', '爱', '卢', '西', '葡', '韩', '老', '柬', '缅', '泰',
+    '联邦德国', '民主德国', '西德', '东德', '南斯拉夫', '捷克斯洛伐克', '奥地利', '匈牙利',
+    '罗马尼亚', '保加利亚', '阿尔巴尼亚', '波兰', '瑞典', '瑞士', '丹麦', '挪威', '芬兰',
+    '荷兰', '比利时', '西班牙', '葡萄牙', '印度', '日本', '苏联', '美国', '英国', '法国',
+    '德国', '加拿大', '澳大利亚', '新西兰', '以色列', '埃及', '南非', '朝鲜', '韩国', '越南',
+    '蒙古', '巴基斯坦', '伊朗', '伊拉克', '土耳其', '古巴', '巴西', '墨西哥', '阿根廷',
+    '智利', '秘鲁', '南朝鲜', '锡兰', '缅甸', '泰国', '菲律宾', '印尼', '印度尼西亚',
+    '马来西亚', '新加坡', '希腊', '意大利', '新西兰', '阿尔及利亚', '埃塞俄比亚',
+}
+STOP_NAMES = {
+    '史料', '选编', '汇编', '文集', '著作', '资料', '问题', '研究', '报告', '年鉴', '目录',
+    '索引', '手册', '词典', '辞典', '全集', '选集', '教材', '课本', '讲话', '文件', '决议',
+    '法令', '法规', '条例', '规章', '规定', '办法', '意见', '通知', '总结', '历史', '地理',
+    '数学', '物理', '化学', '生物', '语文', '英语', '政治',
+}
+
+
+def _has_surname(name: str) -> bool:
+    if not name:
+        return False
+    if name.startswith(COMPOUND_SURNAMES) and len(name) >= 3:
+        return True
+    return name[0] in SURNAMES
+
+
+def _trailing_name(text: str) -> str | None:
+    """Return a plausible 2–4 character Chinese personal name at the end."""
+    if len(text) >= 5 and text[-4:-2] in COMPOUND_SURNAMES:
+        return text[-4:]
+    if len(text) >= 4 and text[-3] in SURNAMES and text[-2] not in SURNAMES:
+        return text[-3:]
+    if len(text) >= 3 and text[-2] in SURNAMES:
+        return text[-2:]
+    return None
+
+
+def _valid_author_name(name: str) -> bool:
+    return bool(
+        name and name not in STOP_NAMES
+        and not re.search(r'史料|资料|选编|汇编|著作|文集|研究|问题|报告|选|编|译|著|翻|章程|学会|协会|委员|宣传|组织|办公|编辑|编写|教研|出版|书店|日报|杂志|学院|大学|党校|小组|政府|政协|军委|司令|政治部|后勤部|部|组|会|室|局|处|科|系|馆|社|所|院|厂|站|队|团|委|办|厅|汇', name)
+    )
+
+
+BAD_PREFIX_SUFFIX = (
+    '章程', '学会', '协会', '委员会', '宣传部', '组织部', '编辑部', '编写组',
+    '编辑组', '研究组', '资料室', '办公室', '办公厅', '教研室', '出版社', '书店',
+    '日报社', '杂志社', '研究所', '研究院', '学院', '大学', '党校', '党委', '总支',
+    '支部', '小组', '国务院', '政府', '人大', '政协', '军委', '司令部', '政治部',
+    '后勤部',
+)
+
+
+def split_attached_author(title: str, responsibility: str) -> tuple[str, str]:
+    """Separate a trailing author/editor statement that was glued to a title.
+
+    Handles:
+      统筹方法话本华罗庚著          -> 统筹方法话本 / 华罗庚著
+      社会心理学〔美〕...著          -> 社会心理学 / 〔美〕...著
+      中国政治思想史杨幼炯著 (dup)   -> 中国政治思想史 / 杨幼炯著
+    """
+    t = title.strip()
+    resp = responsibility.strip()
+    if resp == t:
+        resp = ''
+    elif resp and t.endswith(resp) and len(t) > len(resp):
+        t = t[:-len(resp)].strip(' ，,。；;：:')
+
+    # 1. An origin bracket inside the title starts the responsibility.
+    for m in re.finditer(r'[〔【\[（(]([^〕】\]）)]{1,10})[〕】\]）)]', t):
+        origin = m.group(1).strip()
+        if origin not in ORIGIN_MARKERS:
+            continue
+        idx = m.start()
+        tail = t[idx:]
+        if (idx >= 2 and len(tail) <= 48
+                and re.search(rf'(?:等)?{AUTHOR_ROLE_TAIL}$', tail)
+                and not re.search(r'[，。；;：:]', tail)):
+            prefix = t[:idx].strip(' ，,。；;：:')
+            author = tail.strip(' ，,。；;：:')
+            if len(prefix) >= 2 and not re.search(rf'{AUTHOR_ROLE_TAIL}$', prefix):
+                t = prefix
+                resp = author if not resp else (resp if resp.startswith(author) else f'{author}；{resp}')
+                break
+
+    # 2. No bracket: look for a Chinese personal name + role at the end.
+    m_role = re.search(rf'((?:等)?{AUTHOR_ROLE_TAIL})$', t)
+    if m_role:
+        role = m_role.group(1)
+        base = t[:m_role.start()].rstrip(' ，,。；;：:')
+        # Trailing 等 before 著/译: 林正吾等著.
+        if base.endswith('等') and not role.startswith('等'):
+            role = '等' + role
+            base = base[:-1].rstrip(' ，,。；;：:')
+        name = _trailing_name(base)
+        if name and _valid_author_name(name):
+            prefix = base[:-len(name)].rstrip(' ，,。；;：:')
+            # Several authors separated by 、: 李直、许初水编著.
+            extra = ''
+            while prefix and prefix[-1] in '、，,；;':
+                sep = prefix[-1]
+                prev = _trailing_name(prefix[:-1].rstrip(' ，,。；;：:'))
+                if not prev or not _valid_author_name(prev):
+                    break
+                extra = prev + sep + extra
+                prefix = prefix[:-1].rstrip(' ，,。；;：:')[:-len(prev)].rstrip(' ，,。；;：:')
+            # Strip stray trailing punctuation left over from the title.
+            prefix = prefix.rstrip(' ·•・.-—、，,；;：:')
+            if len(prefix) >= 2 and not prefix.endswith(BAD_PREFIX_SUFFIX):
+                auth = extra + name + role
+                t = prefix
+                resp = auth if not resp else (resp if resp.startswith(auth) else f'{auth}；{resp}')
+    # 3. A dangling middle dot at the end of the title is a split foreign name.
+    if t.endswith('·'):
+        t = t.rstrip(' ·')
+    return t, resp
 
 
 def clean_text(value: str) -> str:
@@ -120,6 +251,11 @@ def main() -> None:
                 responsibility = responsibility.replace(old, new)
         title, responsibility = rebuild_bracket_title(title, responsibility, rec.get('raw', ''))
         title, responsibility = split_trailing_author(title, responsibility)
+        for _ in range(3):
+            new_title, new_resp = split_attached_author(title, responsibility)
+            if (new_title, new_resp) == (title, responsibility):
+                break
+            title, responsibility = new_title, new_resp
         title, responsibility = fix_title_from_raw(title, responsibility, rec.get('raw', ''))
         if not title or len(title) > 240:
             skipped['title'] += 1
@@ -177,7 +313,11 @@ def main() -> None:
             'raw': rec.get('raw', ''),
         }
         for fix in record_fixes:
-            if out['title'] == fix.get('match_title'):
+            page_ok = fix.get('page') in (None, out['page'])
+            title_exact = fix.get('match_title') == out['title'] if fix.get('match_title') else False
+            title_contains = bool(fix.get('match_title_contains')) and fix['match_title_contains'] in out['title']
+            raw_contains = bool(fix.get('match_raw_contains')) and fix['match_raw_contains'] in out['raw']
+            if page_ok and (title_exact or title_contains or raw_contains):
                 for key, value in (fix.get('set') or {}).items():
                     out[key] = value
         records.append(out)
