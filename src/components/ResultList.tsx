@@ -1,167 +1,157 @@
+import { useState } from 'react'
 import type { SearchResult } from '../search'
-import type { CatalogRecord, YearBucket } from '../types'
+import type { CatalogRecord } from '../types'
 import { Highlight } from './Highlight'
 
 interface Props {
   results: SearchResult[]
   visible: number
   onLoadMore: () => void
-  selectedId: number | null
-  onSelect: (record: CatalogRecord) => void
-  categoryPath: (id: number) => string
   terms: string[]
-  sort: 'relevance' | 'year-asc' | 'year-desc' | 'page'
-  onSort: (sort: 'relevance' | 'year-asc' | 'year-desc' | 'page') => void
-  onOpenScan: (record: CatalogRecord) => void
+  categoryPath: (id: number) => string
   sectionLabel: (record: CatalogRecord) => string | null
-  chips: { label: string; onClear: () => void }[]
-  years: YearBucket[]
-  onYear: (year: number) => void
-  yearFrom: number | null
-  yearTo: number | null
+  pdfUrl: string
 }
 
-const SORTS: { key: Props['sort']; label: string }[] = [
-  { key: 'relevance', label: '相关度' },
-  { key: 'year-asc', label: '年份 ↑' },
-  { key: 'year-desc', label: '年份 ↓' },
-  { key: 'page', label: '原书页码' },
-]
+function citationOf(record: CatalogRecord): string {
+  const parts = [
+    record.responsibility ? `${record.responsibility}. ` : '',
+    `${record.title}. `,
+    record.place || record.publisher ? `${record.place}: ${record.publisher}, ` : '',
+    record.date || (record.year ? String(record.year) : ''),
+  ]
+  return `${parts.join('').replace(/[,，]\s*$/, '')}.`.replace(/\.\.$/, '.')
+}
 
-export function ResultList({
-  results, visible, onLoadMore, selectedId, onSelect, categoryPath, terms, sort, onSort,
-  onOpenScan, sectionLabel, chips, years, onYear, yearFrom, yearTo,
-}: Props) {
+export function ResultList({ results, visible, onLoadMore, terms, categoryPath, sectionLabel, pdfUrl }: Props) {
+  const [openId, setOpenId] = useState<number | null>(null)
+  const [copiedId, setCopiedId] = useState<number | null>(null)
   const shown = results.slice(0, visible)
-  const maxYear = Math.max(...years.map((y) => y.count), 1)
+
+  const copy = async (record: CatalogRecord) => {
+    try {
+      await navigator.clipboard.writeText(citationOf(record))
+      setCopiedId(record.id)
+      window.setTimeout(() => setCopiedId((current) => (current === record.id ? null : current)), 1600)
+    } catch {
+      setCopiedId(null)
+    }
+  }
+
+  if (results.length === 0) {
+    return (
+      <div className="no-results">
+        <p className="no-results__title">没有找到相合的书目</p>
+        <p>试试减少关键词、换用书名中的两三个字，或重置分类、年份与出版机构筛选。</p>
+      </div>
+    )
+  }
 
   return (
-    <div className="results-wrap">
-      {chips.length > 0 && (
-        <div className="filter-chips">
-          {chips.map((chip, index) => (
-            <span className="filter-chip" key={`${chip.label}-${index}`}>
-              {chip.label}
-              <button type="button" onClick={chip.onClear} aria-label={`移除${chip.label}`}>×</button>
-            </span>
-          ))}
-        </div>
-      )}
+    <div className="book-list">
+      {shown.map(({ record }) => {
+        const open = openId === record.id
+        const extra = sectionLabel(record)
+        const fields = [
+          ['出版地', record.place],
+          ['出版社', record.publisher],
+          ['出版时间', record.date],
+          ['篇幅', record.extent],
+          ['开本', record.format],
+          ['装帧', record.binding],
+          ['定价', record.price],
+        ].filter(([, value]) => value)
+        const citation = citationOf(record)
 
-      <div className="search-count">
-        <span><b>{results.length.toLocaleString('zh-CN')}</b> 种图书</span>
-        <span className="search-sort" role="group" aria-label="排序">
-          <span className="search-sort__label">排序</span>
-          {SORTS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={sort === item.key ? 'is-current' : ''}
-              onClick={() => onSort(item.key)}
-              aria-pressed={sort === item.key}
-            >
-              {item.label}
-            </button>
-          ))}
-        </span>
-      </div>
-
-      <details className="search-overview">
-        <summary>1949—1986 · 按出版年份分布</summary>
-        <div className="year-lane" role="group" aria-label="按年份筛选">
-          {years.map((bucket) => {
-            const active = (yearFrom == null || bucket.year >= yearFrom) && (yearTo == null || bucket.year <= yearTo)
-            const exact = yearFrom === bucket.year && yearTo === bucket.year
-            return (
+        return (
+          <article key={record.id} className={`book ${open ? 'is-open' : ''}`}>
+            <div className="book__row">
               <button
-                key={bucket.year}
                 type="button"
-                className={`year-lane__bar ${active ? 'in-range' : ''} ${exact ? 'is-exact' : ''}`}
-                style={{ height: `${Math.max(2, (bucket.count / maxYear) * 100)}%` }}
-                title={`${bucket.year} 年 · ${bucket.count.toLocaleString('zh-CN')} 种`}
-                aria-label={`${bucket.year} 年，${bucket.count} 种`}
-                onClick={() => onYear(bucket.year)}
+                className="book__toggle"
+                onClick={() => setOpenId(open ? null : record.id)}
+                aria-expanded={open}
               >
-                {bucket.year % 5 === 0 && <span>{String(bucket.year).slice(2)}</span>}
+                <span className="book__title"><Highlight text={record.title} terms={terms} /></span>
+                {(record.responsibility || record.publisher || record.date) && (
+                  <span className="book__meta">
+                    {record.responsibility && <Highlight text={record.responsibility} terms={terms} />}
+                    {record.responsibility && (record.publisher || record.date) && <span className="book__dot">·</span>}
+                    {record.publisher && <Highlight text={record.publisher} terms={terms} />}
+                    {record.date && <span className="book__date">{record.date}</span>}
+                  </span>
+                )}
+                <span className="book__sub">
+                  {categoryPath(record.categoryId)}
+                  {record.review && <span className="tag tag--review">待核</span>}
+                  {extra && <span className="tag">{extra}</span>}
+                </span>
+                <span className="book__more">{open ? '收起 ▴' : '著录详情 ▾'}</span>
               </button>
-            )
-          })}
-        </div>
-      </details>
-
-      {results.length === 0 ? (
-        <div className="no-results">
-          <div className="empty-title">没有找到相合的书目</div>
-          <p>可减少关键词，改用书名中的两三个字，或放宽左侧的年份、分类与出版机构条件。</p>
-        </div>
-      ) : (
-        <>
-          <div className="entry-list">
-            {shown.map(({ record }) => {
-              const extra = sectionLabel(record)
-              const preview = record.notes
-                ? record.notes
-                : [record.place, record.extent, record.format, record.binding, record.price].filter(Boolean).join(' · ')
-              return (
-                <article key={record.id} className={`entry-card ${selectedId === record.id ? 'is-selected' : ''}`}>
-                  <div className="entry-header">
-                    <div className="entry-main">
-                      <div className="entry-title">
-                        <button type="button" className="link-plain" onClick={() => onSelect(record)}>
-                          <Highlight text={record.title} terms={terms} />
-                        </button>
-                      </div>
-                      {record.responsibility && (
-                        <div className="entry-author">
-                          <Highlight text={record.responsibility} terms={terms} />
-                        </div>
-                      )}
-                      <div className="entry-date">
-                        {[record.publisher, record.date].filter(Boolean).join(' · ') || `原书第 ${record.page} 页`}
-                      </div>
-                      <div className="entry-source">
-                        {categoryPath(record.categoryId)} · 原书第 {record.page} 页
-                      </div>
-                    </div>
-                    <div className="entry-actions">
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline"
-                        onClick={() => onOpenScan(record)}
-                        title={`查看原书第 ${record.page} 页`}
-                      >
-                        扫描
-                      </button>
-                      <button type="button" className="btn btn-sm btn-outline" onClick={() => onSelect(record)}>
-                        详情
-                      </button>
-                    </div>
-                  </div>
-                  {preview && (
-                    <div className="entry-content entry-preview">
-                      <Highlight text={preview.length > 150 ? `${preview.slice(0, 150)}…` : preview} terms={terms} />
-                    </div>
-                  )}
-                  <div className="entry-footer">
-                    <span className="entry-badges">
-                      {record.review && <span className="badge badge--review">待核</span>}
-                      {extra && <span className="badge">{extra}</span>}
-                      {!extra && <span>普通图书</span>}
-                    </span>
-                    <span>{[record.place, record.price].filter(Boolean).join(' · ')}</span>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-          {results.length > shown.length && (
-            <div className="load-more">
-              <button type="button" className="btn btn-outline" onClick={onLoadMore}>
-                再显示 30 种 <span>已显示 {shown.length.toLocaleString('zh-CN')} / {results.length.toLocaleString('zh-CN')}</span>
-              </button>
+              <div className="book__side">
+                <span className="book__year">{record.year ?? '—'}</span>
+                <a
+                  className="book__scan"
+                  href={`${pdfUrl}#page=${record.pdfPage}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={`在新标签页打开原书 PDF 第 ${record.pdfPage} 页`}
+                >
+                  原书第 {record.page} 页 ↗
+                </a>
+              </div>
             </div>
-          )}
-        </>
+
+            {open && (
+              <div className="book__detail">
+                {record.review && (
+                  <p className="review-note">本条转录缺少完整出版信息或含有不确定字词，请对照原书页面核实。</p>
+                )}
+                {fields.length > 0 && (
+                  <dl className="detail-grid">
+                    {fields.map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {record.notes && (
+                  <div className="detail-notes">
+                    <span className="detail-label">附注</span>
+                    <p>{record.notes}</p>
+                  </div>
+                )}
+                <div className="detail-cite">
+                  <span className="detail-label">引用格式</span>
+                  <p>{citation}</p>
+                  <button type="button" className="text-btn" onClick={() => copy(record)}>
+                    {copiedId === record.id ? '已复制' : '复制'}
+                  </button>
+                </div>
+                <details className="detail-raw">
+                  <summary>查看转录原文</summary>
+                  <pre>{record.raw}</pre>
+                </details>
+                <p className="detail-source">
+                  《全国内部发行图书总目（1949—1986）》分类目录第 {record.page} 页。
+                  <a href={`${pdfUrl}#page=${record.pdfPage}`} target="_blank" rel="noreferrer">
+                    查看原书扫描 ↗
+                  </a>
+                </p>
+              </div>
+            )}
+          </article>
+        )
+      })}
+
+      {results.length > shown.length && (
+        <div className="load-more">
+          <button type="button" className="btn" onClick={onLoadMore}>
+            加载更多（已显示 {shown.length.toLocaleString('zh-CN')} / {results.length.toLocaleString('zh-CN')}）
+          </button>
+        </div>
       )}
     </div>
   )

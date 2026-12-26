@@ -126,8 +126,8 @@ export function runSearch(contexts: SearchContext[], options: SearchOptions): Se
     if (categoryIds && !categoryIds.has(r.categoryId)) continue
     if (yearFrom != null && (r.year == null || r.year < yearFrom)) continue
     if (yearTo != null && (r.year == null || r.year > yearTo)) continue
-    if (place && r.place !== place) continue
-    if (publisher && r.publisher !== publisher) continue
+    if (place && !normalizeText(r.place).includes(normalizeText(place))) continue
+    if (publisher && !normalizeText(r.publisher).includes(normalizeText(publisher))) continue
     if (section !== 'all' && r.section !== section) continue
 
     let score = 0

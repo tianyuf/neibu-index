@@ -11,12 +11,8 @@ export function SearchBar({ value, onChange }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        inputRef.current?.focus()
-        inputRef.current?.select()
-      } else if (event.key === '/' && !typing) {
+      const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      if (event.key === '/' && !typing) {
         event.preventDefault()
         inputRef.current?.focus()
       }
@@ -26,32 +22,26 @@ export function SearchBar({ value, onChange }: Props) {
   }, [])
 
   return (
-    <div className="keyword-box">
-      <label htmlFor="search-input">关键词</label>
+    <div className="search-box">
+      <svg className="search-box__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.6-3.6" />
+      </svg>
       <input
         ref={inputRef}
-        id="search-input"
         type="search"
-        className="form-control search-input"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="检索书名、著者、出版社……"
+        placeholder="检索书名、著者、出版社、年份……"
+        aria-label="检索书目"
         autoComplete="off"
         spellCheck={false}
       />
-      <details className="search-syntax">
-        <summary>如何检索</summary>
-        <dl>
-          <dt>人民出版社 1978</dt>
-          <dd>同时含两项（空格分隔）</dd>
-          <dt>“正确处理人民内部矛盾”</dt>
-          <dd>完整词组</dd>
-          <dt>蒙古文</dt>
-          <dd>可检索书名、著者、出版信息与附注</dd>
-          <dt>1978</dt>
-          <dd>按出版年份匹配</dd>
-        </dl>
-      </details>
+      {value && (
+        <button type="button" className="search-box__clear" onClick={() => onChange('')} aria-label="清空检索词">
+          ×
+        </button>
+      )}
     </div>
   )
 }

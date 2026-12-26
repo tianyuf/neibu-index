@@ -1,6 +1,6 @@
 # 全国内部发行图书总目 · 1949—1986
 
-A searchable interface for the scanned bibliography **《全国内部发行图书总目（1949—1986）》**: browse by classification, filter by year, place, publisher and script, search titles and imprints, and open the original scanned page beside each record.
+A single-screen search interface for the scanned bibliography **《全国内部发行图书总目（1949—1986）》**: search titles and imprints, narrow by the original classification, year, publisher, place or script, expand a record for its full description, and open the source PDF at the catalog page.
 
 Live site: [tianyuf.github.io/neibu-index](https://tianyuf.github.io/neibu-index/) · Source: [tianyuf/neibu-index](https://github.com/tianyuf/neibu-index)
 
@@ -16,15 +16,15 @@ Published descriptions of the printed bibliography give 18,301 entries. The diff
 
 ## What is in the interface
 
-- **Search** across title, responsibility statement (author/editor/translator), place, publisher, date, extent, format, binding, price, notes and category.
-- **Chinese substring search** with space-separated AND terms, quoted phrases and year searches.
-- **Filters** for the original classification hierarchy, publication year (1949–1986), place, publisher and section (ordinary books, minority-language books, Braille).
-- **Browse** the classification tree and the year-by-year distribution.
-- **Record sheets** with a bibliographic record, copyable citation and the complete transcription text.
-- **Original scan viewer** that opens the source PDF at the record's page.
-- **Shareable URLs**: search query, filters, sorting and the open record are stored in the query string.
+- **One search page:** a search field, compact filters, and a list of matching books — no separate catalog, record page or embedded document viewer.
+- **Search** across title, responsibility statement (author/editor/translator), place, publisher, date, extent, format, binding, price, notes and category. Space-separated terms are ANDed; quoted phrases and years also work.
+- **Original classification preserved:** choose a top-level class and then a subcategory from the transcribed table of contents; every result shows its full classification path.
+- **Filters** for classification, publication year (1949–1986), publisher, place, and section (ordinary books, minority-language books, Braille), plus sorting.
+- **Expandable records:** click a title to see the complete bibliographic fields, notes, copyable citation and raw transcription.
+- **Original page link:** 「原书第 N 页」 opens the source PDF in a new tab at that page (`#page=N`). No PDF.js is bundled.
+- **Shareable URLs:** the query, filters and sort order are stored in the query string.
 
-The interface follows the research-reader layout of [wenku-web](https://github.com/tianyuf/wenku-web): a white search/filter sidebar, a catalog table and dense entry cards in the centre, and a dark page-scan panel on the right. It is a static React application (Vite + TypeScript + PDF.js); no server is required, and catalog data and the source PDF are served as static assets.
+The interface is a small single-column React page styled in the restrained palette of [wenku-web](https://github.com/tianyuf/wenku-web): white surfaces, light green accent, thin borders and dense catalog typography. It uses system fonts and no UI framework. Catalog data and the source PDF are static assets.
 
 ## Data pipeline
 
@@ -75,7 +75,7 @@ Pushes to `main` build and deploy the site through GitHub Actions to GitHub Page
 ## Limits and verification
 
 - The catalog is machine-transcribed and machine-structured. It is a discovery aid, not a replacement for the printed bibliography.
-- PaddleOCR-VL occasionally merges or omits a line, or misreads a digit. Records with missing imprint information or explicit doubt markers are marked **待核** in the interface; missing fields can be checked against the embedded scan.
+- PaddleOCR-VL occasionally merges or omits a line, or misreads a digit. Records with missing imprint information or explicit doubt markers are marked **待核** in the interface; missing fields can be checked via the 原书 page link.
 - The extraction contains 17,776 records against roughly 18,301 entries in published descriptions of the printed book. Some entries whose titles the model skipped are not recoverable without a second pass; a handful of malformed fragments were filtered out.
 - Where a line cannot be assigned to a bibliographic field, it remains in the record's raw transcription. Nothing is silently discarded.
 - Catalog page numbers are the printed page numbers of the classified catalog. PDF pages are offset by 18 (`PDF page = printed page + 18`).
