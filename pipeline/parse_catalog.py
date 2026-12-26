@@ -653,7 +653,12 @@ def parse_records(pages: list[dict], text_by_index: dict[int, str], categories: 
     org_re = org_start + rf'[\u4e00-\u9fff]{{1,18}}?{org_tail}'
 
     known_authors = ('毛泽东', '周恩来', '刘少奇', '朱德', '邓小平', '陈云', '鲁迅', '马克思',
-                     '恩格斯', '列宁', '斯大林', '孙中山', '李大钊', '瞿秋白', '郭沫若', '艾思奇')
+                     '恩格斯', '列宁', '斯大林', '孙中山', '李大钊', '瞿秋白', '郭沫若', '艾思奇',
+                     '华罗庚', '蔡元培', '王亚南', '傅统先', '冯友兰', '杨荣国', '许之桢', '王荫庭',
+                     '陈顾远', '朱曾汶', '徐孟瑞', '李何林', '李华生', '韩向阳', '徐万桩', '姜华林')
+    surname_chars = set('王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘'
+                        '于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江'
+                        '尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤华柳鲁齐')
     sorted_publishers = sorted(known_publishers, key=len, reverse=True)
 
     def split_title_responsibility(title: str, resp: str) -> tuple[str, str]:
@@ -669,7 +674,7 @@ def parse_records(pages: list[dict], text_by_index: dict[int, str], categories: 
                 return left.strip(), right.strip()
         if not resp:
             for name in known_authors:
-                m = re.match(rf'^(.*\S)\s*{re.escape(name)}(著|译|编著)$', title)
+                m = re.match(rf'^(.*\S)\s*{re.escape(name)}(著|译|编著|执笔)$', title)
                 if m and len(m.group(1).strip()) >= 2:
                     return m.group(1).strip(), f'{name}{m.group(2)}'
         role_re = r'(?:编写|编辑|主编|编译|整理|校注|注释|翻印|编印|译印|编|著|译)$'
@@ -690,12 +695,26 @@ def parse_records(pages: list[dict], text_by_index: dict[int, str], categories: 
             m = re.match(rf'^(.{{2,}}?)({org_re})({role_re})$', title)
             if m and not m.group(1).endswith('《'):
                 return m.group(1).strip(), (m.group(2) + m.group(3)).strip()
-            # Title followed directly by a short personal name + 著/译,
-            # e.g. 马克思主义和修正主义列宁著. Use a greedy prefix so the
-            # final two characters are treated as the name.
-            m = re.match(rf'^(.*)([{CJK}·]{{2,3}})(著|译|编著)$', title)
-            if m and len(m.group(1).strip()) >= 4 and not re.search(r'(?:主义|思想|理论|阶级|社会|帝国|民族)$', m.group(1)):
-                return m.group(1).strip(), (m.group(2) + m.group(3)).strip()
+            # Title followed directly by a personal name + 著/译/执笔,
+            # e.g. 马克思主义和修正主义列宁著 or 统筹法话本华罗庚著.
+            # Prefer a 3-character name when it begins with a surname and the
+            # 2-character alternative does not; otherwise use 2 characters.
+            m_role = re.search(r'(著|译|编著|执笔)$', title)
+            if m_role:
+                base = title[:m_role.start()]
+                name = None
+                if len(base) >= 4:
+                    c3 = base[-3:]
+                    if c3[0] in surname_chars and c3[1] not in surname_chars and c3[0] not in '·':
+                        name = c3
+                if name is None and len(base) >= 3:
+                    c2 = base[-2:]
+                    if c2[0] in surname_chars and c2[1] not in '·':
+                        name = c2
+                if name:
+                    prefix = base[:-len(name)].strip()
+                    if len(prefix) >= 4 and not re.search(r'(?:主义|思想|理论|阶级|社会|帝国|民族)$', prefix):
+                        return prefix, (name + m_role.group(1))
         else:
             # A wrapped line can contain the end of the title followed by the
             # organisation responsible for it.
